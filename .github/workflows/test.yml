@@ -30,3 +30,9 @@ jobs:
       cmake_build: '--build build --config Debug'
       # The core gate tests read the built core, whose sanitizer imports it rightly refuses (see docs/checks.md).
       cmake_test: 'ctest --test-dir build --output-on-failure -C Debug -E "^core_(gate_|reads_nothing_of_the_world$)"'
+
+  promote:
+    needs: [test, sanitizers]
+    uses: intisy/workflows/.github/workflows/promote.yml@main
+    permissions:
+      contents: write
