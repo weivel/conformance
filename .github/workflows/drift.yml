@@ -7,8 +7,10 @@ permissions:
 
 jobs:
   drift:
-    uses: naula/workflows/.github/workflows/drift.yml@main
+    uses: intisy/workflows/.github/workflows/drift.yml@main
     with:
+      kit_repository: ${{ github.repository }}
+      kit_ref: ${{ github.sha }}
       role: kit
       checks: purity names
       runners: '["ubuntu-latest","windows-latest","macos-latest"]'
