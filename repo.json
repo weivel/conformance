@@ -1,26 +1,20 @@
 {
-  "format": 2,
-  "name": "conformance",
+  "format": 1,
+  "importName": "conformance",
   "description": "weivel's behaviour as vectors, the C runner that sits the core against them, and the drift checks every weivel repo runs.",
   "topics": [
     "weivel"
   ],
   "dependencies": [
     {
-      "id": "git:48f4f179323bba14d0bbde60183da7c9d50acdbb",
-      "at": [
-        "github:1455223370"
-      ],
-      "commit": "e4ff6e982f59a06091c97a918d8800c69e399778",
-      "path": "siblings/core"
+      "id": "github:1455223370",
+      "importName": "core",
+      "commit": "e4ff6e982f59a06091c97a918d8800c69e399778"
     },
     {
-      "id": "git:d343862b1b1c21340122e4cc3c30793431ffad22",
-      "at": [
-        "github:1456093642"
-      ],
-      "commit": "e363eec3c63255be293357349a6a15fec9827f1b",
-      "path": "siblings/standard"
+      "id": "github:1456093642",
+      "importName": "standard",
+      "commit": "e363eec3c63255be293357349a6a15fec9827f1b"
     }
   ]
 }
