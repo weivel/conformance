@@ -10,7 +10,6 @@ set(expected
     "c test-root test"
     "c header-root include/weivel/c"
     "c layer-exempt description/binding"
-    "c layer-exempt host"
     "java extension .java"
     "java name build.gradle"
     "java name settings.gradle"
@@ -42,7 +41,7 @@ file(STRINGS "${LANGUAGES}" lines)
 set(found "")
 foreach(line IN LISTS lines)
     string(STRIP "${line}" trimmed)
-    if(NOT trimmed STREQUAL "")
+    if(NOT trimmed STREQUAL "" AND NOT trimmed MATCHES "^#")
         list(APPEND found "${trimmed}")
     endif()
 endforeach()

@@ -3,8 +3,9 @@
 ## The `host` op
 
 A `host` vector runs a language's host program, the program `weivel/host.h` of the standard describes, against the
-kit's stub provider `stub-host`, and judges what the provider was told. Only a language that ships a host program sits
-these vectors; `checks/languages.txt` exempts C and Java from `host/` with `layer-exempt` lines, and the runner knows
+kit's stub provider `stub-host`, and judges what the provider was told. Every language ships a host program and sits
+these vectors, except Java until it has a JVM plugin context (task S-47 of weivel's records), which
+`checks/languages.txt` exempts from `host/` with a `layer-exempt` line; the runner knows
 the op so the vectors load, with no adapter to answer it. Every host vector covers `host`, the host contract.
 
 **The library.** `stub-host` is `test/stub-host/` of the kit, the target `stub-host`: `stub-host.dll`,
