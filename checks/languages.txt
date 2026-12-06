@@ -6,6 +6,8 @@ c source-root src
 c test-root test
 c header-root include/weivel/c
 c layer-exempt description/binding
+# C does not yet check a provided capability against its contract, task W-2 of weivel's records; this line ends with it.
+c layer-exempt host/contract
 java extension .java
 java name build.gradle
 java name settings.gradle
