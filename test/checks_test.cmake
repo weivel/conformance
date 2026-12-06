@@ -427,8 +427,8 @@ elseif(SCENARIO STREQUAL "names_rejects_a_forbidden_name_in_a_c_layer")
     plant("src/host/host.c" "int x;\nstatic const char origin[] = \"${second_word}\";")
     expect(1 "include/weivel/c/core\\.h:1: names '${first_name}'.*src/host/host\\.c:2: names '${second_word}'" "" ${NAMES} ${root} ${WORDS})
 elseif(SCENARIO STREQUAL "layers_reads_c_tests_and_no_build_script")
-    # The pinned list exempts c from description/binding, which refuses a vector directory holding nothing under it.
-    plant_layer_vectors("consume/a-listener;want/a-deadline;description/binding/a-call;host/a-run")
+    # The pinned list exempts c from description/binding and host/contract, each refusing a directory holding nothing.
+    plant_layer_vectors("consume/a-listener;want/a-deadline;description/binding/a-call;host/contract/a-check;host/a-run")
     plant("repo/test/conformance/consume_test.c" "static const char vector[] = \"consume/a-listener\";\n")
     plant("repo/test/conformance/vectors.h" "#define DEADLINE \"want/a-deadline\"\n")
     expect(1 "host/a-run: no test under test names" "consume/a-listener:" ${LAYERS} ${root}/repo ${root}/layer c ${LANGUAGES})

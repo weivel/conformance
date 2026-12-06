@@ -10,6 +10,7 @@ set(expected
     "c test-root test"
     "c header-root include/weivel/c"
     "c layer-exempt description/binding"
+    "c layer-exempt host/contract"
     "java extension .java"
     "java name build.gradle"
     "java name settings.gradle"
