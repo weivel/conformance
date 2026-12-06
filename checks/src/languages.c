@@ -73,6 +73,10 @@ static int split_line(char *line, char **language, char **kind, char **value) {
     return (*value)[0] != '\0';
 }
 
+static int is_comment(const char *line) {
+    return line[0] == '#';
+}
+
 typedef enum { LINES_OF_THE_LANGUAGE, LINES_OF_THE_OTHERS } line_choice;
 
 static int is_chosen(const char *line_language, const char *language, line_choice choice) {
@@ -94,6 +98,9 @@ static int load_chosen_lines(const char *path, const char *language, line_choice
         char *value;
         char *line = lines.items[at];
         char original[256];
+        if (is_comment(line)) {
+            continue;
+        }
         snprintf(original, sizeof original, "%s", line);
         if (!split_line(line, &line_language, &kind, &value)) {
             snprintf(error, error_size, "%s: malformed line '%s'", path, original);
