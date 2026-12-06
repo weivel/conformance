@@ -5,13 +5,17 @@
   "topics": [
     "weivel"
   ],
+  "standard": {
+    "version": 1,
+    "oldest": 1
+  },
   "dependencies": [
     {
       "id": "git:48f4f179323bba14d0bbde60183da7c9d50acdbb",
       "at": [
         "github:1455223370"
       ],
-      "commit": "e4ff6e982f59a06091c97a918d8800c69e399778",
+      "commit": "44018c4a76c7d0c980cc9b111f23b4cb41a5c76c",
       "path": "siblings/core"
     },
     {
@@ -19,7 +23,7 @@
       "at": [
         "github:1456093642"
       ],
-      "commit": "e363eec3c63255be293357349a6a15fec9827f1b",
+      "commit": "d607e748dd289571d74e489b621e5110131945dd",
       "path": "siblings/standard"
     }
   ]
