@@ -1,5 +1,5 @@
 {
-  "id": "host/a-scope-of-the-first-shape-offers-the-four-alone",
+  "id": "host/a-scope-service-under-a-null-id-refuses-its-plugin",
   "op": "host",
   "covers": "host",
   "given": {
@@ -11,33 +11,34 @@
           "directory": "alpha",
           "manifest": "alpha/manifest.json",
           "scope": true,
-          "scopeFirstShape": true,
           "services": [
             {
-              "id": "stub.echo",
-              "kind": "echo"
+              "kind": "nullId"
             }
-          ],
-          "settings": {
-            "greeting": "hello"
-          }
+          ]
+        },
+        {
+          "name": "beta",
+          "directory": "beta",
+          "manifest": "beta/manifest.json",
+          "scope": true
         }
       ]
     },
     "plugins": [
       {
         "name": "alpha",
-        "consumes": [
-          "weivel.config",
-          "weivel.log",
-          "stub.echo"
-        ],
         "activate": [
           {
-            "logSetting": "greeting"
-          },
+            "throw": "alpha was activated with a scope that could not be offered"
+          }
+        ]
+      },
+      {
+        "name": "beta",
+        "activate": [
           {
-            "callScoped": "stub.echo"
+            "log": "up"
           }
         ]
       }
@@ -49,10 +50,11 @@
       "equals": [
         "start",
         "open alpha scoped",
-        "log alpha info \"greeting=hello\"",
-        "log alpha info \"stub.echo absent\"",
-        "started 1",
-        "outcome alpha activated no-detail",
+        "open beta scoped",
+        "log beta info \"up\"",
+        "started 2",
+        "outcome alpha refused detail",
+        "outcome beta activated no-detail",
         "tick 1 first",
         "stop"
       ]
