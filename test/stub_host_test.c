@@ -702,6 +702,37 @@ static void a_scope_of_the_first_shape_is_written_nothing_beyond_it(void) {
     CHECK(older.services == &untouched && older.service_count == 9);
 }
 
+static const char MALFORMED_SERVICES_RUN[] =
+    "{\"mode\":\"serve\",\"plugins\":["
+    "{\"name\":\"epsilon\",\"directory\":\"epsilon\",\"manifest\":\"epsilon/manifest.json\",\"entry\":\"e\","
+    "\"scope\":true,\"services\":[{\"kind\":\"nullId\"},{\"kind\":\"emptyId\"},"
+    "{\"id\":\"stub.none\",\"kind\":\"nullDefinition\"}]},"
+    "{\"name\":\"zeta\",\"directory\":\"zeta\",\"manifest\":\"zeta/manifest.json\",\"entry\":\"e\","
+    "\"scope\":true,\"nullServiceList\":true,\"services\":[{\"id\":\"stub.echo\",\"kind\":\"echo\"}]}]}";
+
+static void scope_answers_the_malformed_entries_a_run_names(void) {
+    weivel_standard_host_plan plan = WEIVEL_INIT(weivel_standard_host_plan);
+    weivel_standard_scope epsilon = WEIVEL_INIT(weivel_standard_scope);
+    weivel_standard_scope zeta = WEIVEL_INIT(weivel_standard_scope);
+    write_run(MALFORMED_SERVICES_RUN);
+    CHECK(start_in_work(&plan, NULL) == WEIVEL_STATUS_OK);
+    host()->release_plan(host()->context, &plan);
+    CHECK(open_scope("epsilon", &epsilon, NULL) == WEIVEL_STATUS_OK);
+    CHECK(epsilon.service_count == 3 && epsilon.services != NULL);
+    if (epsilon.service_count == 3 && epsilon.services != NULL) {
+        CHECK(epsilon.services[0].id == NULL && epsilon.services[0].definition != NULL);
+        check_text(epsilon.services[1].id, "", "an empty id");
+        check_text(epsilon.services[2].id, "stub.none", "a null definition's id");
+        CHECK(epsilon.services[2].definition == NULL);
+        CHECK(epsilon.services[2].description == stub_host_echo_description());
+    }
+    scopes()->release_scope(scopes()->context, &epsilon);
+    CHECK(open_scope("zeta", &zeta, NULL) == WEIVEL_STATUS_OK);
+    CHECK(zeta.services == NULL && zeta.service_count == 1);
+    scopes()->release_scope(scopes()->context, &zeta);
+    CHECK(zeta.services == NULL && zeta.service_count == 0);
+}
+
 static void a_run_file_giving_services_wrongly_refuses_start(void) {
     static const char PLUGIN[] = "{\"mode\":\"serve\",\"plugins\":[{\"name\":\"alpha\",\"directory\":\"a\","
                                  "\"manifest\":\"m\",\"entry\":\"e\",";
@@ -716,6 +747,12 @@ static void a_run_file_giving_services_wrongly_refuses_start(void) {
     check_start_refused(json, "plugins[0].services");
     snprintf(json, sizeof json, "%s\"scope\":true,\"scopeFirstShape\":1}]}", PLUGIN);
     check_start_refused(json, "plugins[0].scopeFirstShape");
+    snprintf(json, sizeof json, "%s\"scope\":true,\"services\":[{\"id\":\"x\",\"kind\":\"nullId\"}]}]}", PLUGIN);
+    check_start_refused(json, "plugins[0].services[0].id");
+    snprintf(json, sizeof json, "%s\"scope\":true,\"nullServiceList\":true}]}", PLUGIN);
+    check_start_refused(json, "plugins[0].nullServiceList");
+    snprintf(json, sizeof json, "%s\"scope\":true,\"nullServiceList\":1,\"services\":[]}]}", PLUGIN);
+    check_start_refused(json, "plugins[0].nullServiceList");
 }
 
 typedef void (*any_function)(void);
@@ -905,6 +942,7 @@ int main(void) {
     scope_answers_each_service_its_plugin_was_given();
     a_provider_of_the_first_shape_answers_no_services();
     a_scope_of_the_first_shape_is_written_nothing_beyond_it();
+    scope_answers_the_malformed_entries_a_run_names();
     a_run_file_giving_services_wrongly_refuses_start();
     the_built_library_exports_what_its_declaration_names();
     the_log_declaration_names_a_log_the_library_exports();

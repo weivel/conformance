@@ -215,8 +215,9 @@ static int read_scope(reading *state, const weivel_json_value *entry, stub_plugi
 }
 
 static int read_service_kind(reading *state, const weivel_json_value *entry, uint32_t *kind, const char *where) {
-    static const char *const NAMES[] = {"echo", "undescribed", "malformed"};
-    static const uint32_t KINDS[] = {STUB_SERVICE_ECHO, STUB_SERVICE_UNDESCRIBED, STUB_SERVICE_MALFORMED};
+    static const char *const NAMES[] = {"echo", "undescribed", "malformed", "nullId", "emptyId", "nullDefinition"};
+    static const uint32_t KINDS[] = {STUB_SERVICE_ECHO,    STUB_SERVICE_UNDESCRIBED, STUB_SERVICE_MALFORMED,
+                                     STUB_SERVICE_NULL_ID, STUB_SERVICE_EMPTY_ID,    STUB_SERVICE_NULL_DEFINITION};
     const char *name = text_member(entry, "kind");
     size_t at;
     for (at = 0; name != NULL && at < sizeof NAMES / sizeof NAMES[0]; at++) {
@@ -225,25 +226,42 @@ static int read_service_kind(reading *state, const weivel_json_value *entry, uin
             return 1;
         }
     }
-    return refuse(state, "%s.kind must be echo, undescribed or malformed", where);
+    return refuse(state, "%s.kind must be echo, undescribed, malformed, nullId, emptyId or nullDefinition", where);
+}
+
+static int names_its_own_id(uint32_t kind) {
+    return kind != STUB_SERVICE_NULL_ID && kind != STUB_SERVICE_EMPTY_ID;
+}
+
+/** The id a service is answered under: its own, the empty text, or NULL, which needs no copy. */
+static int read_service_id(reading *state, const weivel_json_value *entry, stub_plugin *plugin, size_t index,
+                           const char *where) {
+    uint32_t kind = plugin->service_kinds[index];
+    const char *id = text_member(entry, "id");
+    if (!names_its_own_id(kind)) {
+        if (is_present(entry, "id")) {
+            return refuse(state, "%s.id must be absent for a kind that makes its own id", where);
+        }
+        if (kind == STUB_SERVICE_NULL_ID) {
+            return 1;
+        }
+        id = "";
+    } else if (id == NULL || id[0] == '\0') {
+        return refuse(state, "%s.id must be a non-empty text", where);
+    }
+    plugin->services[index].id = stub_copy_text(id);
+    return plugin->services[index].id != NULL || out_of_memory(state);
 }
 
 static int read_service(reading *state, const weivel_json_value *entry, stub_plugin *plugin, size_t index,
                         const char *plugin_where) {
     char where[96];
-    const char *id = text_member(entry, "id");
     snprintf(where, sizeof where, "%s.services[%lu]", plugin_where, (unsigned long)index);
     if (weivel_json_kind_of(entry) != WEIVEL_JSON_OBJECT) {
         return refuse(state, "%s must be an object", where);
     }
-    if (id == NULL || id[0] == '\0') {
-        return refuse(state, "%s.id must be a non-empty text", where);
-    }
-    if (!read_service_kind(state, entry, &plugin->service_kinds[index], where)) {
-        return 0;
-    }
-    plugin->services[index].id = stub_copy_text(id);
-    return plugin->services[index].id != NULL || out_of_memory(state);
+    return read_service_kind(state, entry, &plugin->service_kinds[index], where) &&
+           read_service_id(state, entry, plugin, index, where);
 }
 
 /** The further services a scoped plugin's scope answers, each an id and a kind, in the file's order. */
@@ -273,6 +291,19 @@ static int read_services(reading *state, const weivel_json_value *entry, stub_pl
         }
     }
     return 1;
+}
+
+static int read_null_service_list(reading *state, const weivel_json_value *entry, stub_plugin *plugin,
+                                  const char *where) {
+    const weivel_json_value *null_list = weivel_json_object_get(entry, "nullServiceList");
+    if (null_list == NULL) {
+        return 1;
+    }
+    if (!weivel_json_as_bool(null_list, &plugin->null_service_list)) {
+        return refuse(state, "%s.nullServiceList must be a boolean", where);
+    }
+    return !plugin->null_service_list || plugin->service_count > 0 ||
+           refuse(state, "%s.nullServiceList needs at least one of services", where);
 }
 
 static int read_first_shape(reading *state, const weivel_json_value *entry, stub_plugin *plugin, const char *where) {
@@ -338,6 +369,7 @@ static int read_plugin(reading *state, const weivel_json_value *entry, size_t in
     }
     return read_plugin_paths(state, entry, plugin, where) && read_scope(state, entry, plugin, where) &&
            read_first_shape(state, entry, plugin, where) && read_services(state, entry, plugin, where) &&
+           read_null_service_list(state, entry, plugin, where) &&
            read_settings(state, entry, plugin, where);
 }
 

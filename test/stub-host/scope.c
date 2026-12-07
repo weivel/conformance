@@ -378,8 +378,10 @@ static const weivel_standard_description *description_of(uint32_t kind) {
         malformed_echo_description = *stub_host_echo_description();
         malformed_echo_description.definition = "stub_host_unheld";
         return &malformed_echo_description;
-    default:
+    case STUB_SERVICE_UNDESCRIBED:
         return NULL;
+    default:
+        return stub_host_echo_description();
     }
 }
 
@@ -392,7 +394,8 @@ static void prepare_services(stub_plugin *plugin) {
     };
     plugin->echo = echo;
     for (at = 0; at < plugin->service_count; at++) {
-        plugin->services[at].definition = &plugin->echo;
+        plugin->services[at].definition =
+            plugin->service_kinds[at] == STUB_SERVICE_NULL_DEFINITION ? NULL : &plugin->echo;
         plugin->services[at].description = description_of(plugin->service_kinds[at]);
     }
 }
@@ -484,7 +487,7 @@ static weivel_status scopes_open(void *context, const char *manifest_path, weive
         scope->log = plugin->scoped ? &plugin->log : NULL;
         scope->storage = plugin;
         if (!plugin->first_shape_scope && WEIVEL_STANDARD_HOLDS(weivel_standard_scope, scope, service_count)) {
-            scope->services = plugin->service_count == 0 ? NULL : plugin->services;
+            scope->services = plugin->service_count == 0 || plugin->null_service_list ? NULL : plugin->services;
             scope->service_count = plugin->service_count;
         }
     }
