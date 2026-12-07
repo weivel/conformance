@@ -1,0 +1,80 @@
+{
+  "id": "host/two-plugins-given-one-id-each-hear-their-own-name",
+  "op": "host",
+  "covers": "host",
+  "given": {
+    "stubHost": {
+      "mode": "serve",
+      "plugins": [
+        {
+          "name": "alpha",
+          "directory": "alpha",
+          "manifest": "alpha/manifest.json",
+          "scope": true,
+          "services": [
+            {
+              "id": "stub.echo",
+              "kind": "echo"
+            }
+          ]
+        },
+        {
+          "name": "beta",
+          "directory": "beta",
+          "manifest": "beta/manifest.json",
+          "scope": true,
+          "services": [
+            {
+              "id": "stub.echo",
+              "kind": "echo"
+            }
+          ]
+        }
+      ]
+    },
+    "plugins": [
+      {
+        "name": "alpha",
+        "consumes": [
+          "weivel.log",
+          "stub.echo"
+        ],
+        "activate": [
+          {
+            "callScoped": "stub.echo"
+          }
+        ]
+      },
+      {
+        "name": "beta",
+        "consumes": [
+          "weivel.log",
+          "stub.echo"
+        ],
+        "activate": [
+          {
+            "callScoped": "stub.echo"
+          }
+        ]
+      }
+    ],
+    "stopAfter": "tick 1 first"
+  },
+  "then": {
+    "record": {
+      "equals": [
+        "start",
+        "open alpha scoped",
+        "log alpha info \"stub.echo answered alpha\"",
+        "open beta scoped",
+        "log beta info \"stub.echo answered beta\"",
+        "started 2",
+        "outcome alpha activated no-detail",
+        "outcome beta activated no-detail",
+        "tick 1 first",
+        "stop"
+      ]
+    },
+    "exit": 0
+  }
+}

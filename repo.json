@@ -6,7 +6,7 @@
     "weivel"
   ],
   "standard": {
-    "version": 2,
+    "version": 3,
     "oldest": 1
   },
   "dependencies": [
@@ -23,7 +23,7 @@
       "at": [
         "github:1456093642"
       ],
-      "commit": "d607e748dd289571d74e489b621e5110131945dd",
+      "commit": "67e58c805f663173b413c98acf09594749b7dee8",
       "path": "siblings/standard"
     }
   ]

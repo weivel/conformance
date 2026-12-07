@@ -19,7 +19,7 @@ static const pinned_count PINNED[] = {
     {"standard/validate", 39}, {"standard/library", 18}, {"layer/consume", 2},
     {"layer/want", 4},      {"layer/lifecycle", 6},    {"layer/library", 14},
     {"layer/description", 6}, {"layer/description/binding", 24},
-    {"layer/host", 32},     {"layer/host/contract", 6},
+    {"layer/host", 47},     {"layer/host/contract", 6},
 };
 
 static const char *const SECTIONS[] = {"12.1",         "12.2",         "12.3",         "12.4",

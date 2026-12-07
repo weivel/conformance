@@ -359,6 +359,47 @@ static weivel_status log_write(void *context, uint32_t level, const char *messag
     return WEIVEL_STATUS_OK;
 }
 
+static weivel_status echo_plugin_name(void *context, const char **name) {
+    if (name == NULL) {
+        return WEIVEL_STATUS_MALFORMED;
+    }
+    *name = ((const stub_plugin *)context)->name;
+    return WEIVEL_STATUS_OK;
+}
+
+/** The echo's description with its `definition` naming a struct it does not hold, which the check refuses. */
+static weivel_standard_description malformed_echo_description;
+
+static const weivel_standard_description *description_of(uint32_t kind) {
+    switch (kind) {
+    case STUB_SERVICE_ECHO:
+        return stub_host_echo_description();
+    case STUB_SERVICE_MALFORMED:
+        malformed_echo_description = *stub_host_echo_description();
+        malformed_echo_description.definition = "stub_host_unheld";
+        return &malformed_echo_description;
+    case STUB_SERVICE_UNDESCRIBED:
+        return NULL;
+    default:
+        return stub_host_echo_description();
+    }
+}
+
+static void prepare_services(stub_plugin *plugin) {
+    size_t at;
+    stub_host_echo echo = {
+        .size = sizeof echo,
+        .context = plugin,
+        .plugin_name = echo_plugin_name,
+    };
+    plugin->echo = echo;
+    for (at = 0; at < plugin->service_count; at++) {
+        plugin->services[at].definition =
+            plugin->service_kinds[at] == STUB_SERVICE_NULL_DEFINITION ? NULL : &plugin->echo;
+        plugin->services[at].description = description_of(plugin->service_kinds[at]);
+    }
+}
+
 void stub_scope_prepare(stub_run *run) {
     size_t at;
     for (at = 0; at < run->plugin_count; at++) {
@@ -399,6 +440,7 @@ void stub_scope_prepare(stub_run *run) {
         plugin->secrets_definition = secrets;
         plugin->paths = paths;
         plugin->log = log;
+        prepare_services(plugin);
     }
 }
 
@@ -438,12 +480,16 @@ static weivel_status scopes_open(void *context, const char *manifest_path, weive
         status = stub_refuse(refusal, plugin->scope_refusal, "remove scopeRefused from the plugin in stub-host.json");
     } else {
         record_open(run, plugin, plugin->scoped ? "scoped" : "empty");
-        stub_clear_beyond(scope, scope->size, sizeof *scope);
+        stub_clear_beyond(scope, scope->size, plugin->first_shape_scope ? SCOPE_FIRST_SHAPE : sizeof *scope);
         scope->config = plugin->scoped ? &plugin->config : NULL;
         scope->secrets = plugin->scoped ? &plugin->secrets_definition : NULL;
         scope->paths = plugin->scoped ? &plugin->paths : NULL;
         scope->log = plugin->scoped ? &plugin->log : NULL;
         scope->storage = plugin;
+        if (!plugin->first_shape_scope && WEIVEL_STANDARD_HOLDS(weivel_standard_scope, scope, service_count)) {
+            scope->services = plugin->service_count == 0 || plugin->null_service_list ? NULL : plugin->services;
+            scope->service_count = plugin->service_count;
+        }
     }
     stub_unlock();
     return status;
@@ -459,6 +505,10 @@ static void scopes_release_scope(void *context, weivel_standard_scope *scope) {
     scope->paths = NULL;
     scope->log = NULL;
     scope->storage = NULL;
+    if (WEIVEL_STANDARD_HOLDS(weivel_standard_scope, scope, service_count)) {
+        scope->services = NULL;
+        scope->service_count = 0;
+    }
 }
 
 static const weivel_standard_scopes SCOPES = {

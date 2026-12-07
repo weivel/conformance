@@ -62,6 +62,12 @@ is an object:
   `manifest` and `entry` are required. `scope: true` gives it a scope; `scopeRefused` refuses its scope with that
   detail; with neither, its scope opens and offers nothing. `settings` holds texts, numbers and booleans only, its
   config's starting values.
+- `services`, given only with `scope: true`, lists the further services the plugin's scope answers
+  (`weivel/scope.h`), in order, each `{ "id": <non-empty text>, "kind": <kind> }`, the kind one of `echo`,
+  `undescribed`, `malformed` and `nullDefinition`, or `{ "kind": "nullId" }` or `{ "kind": "emptyId" }`, which name no
+  `id` and are answered under a NULL and an empty id. `nullServiceList: true`, with at least one service, answers the
+  list as NULL beside its count. `scopeFirstShape: true` answers the plugin's scope leaving the list empty, as a
+  provider writing nothing past `storage` does, so its program is offered the four alone.
 - `action` is required in `action` mode and refused in `serve` mode: the plugin by name, the action's `name`, and its
   `arguments`, any JSON, answered as the plan's value tree, kind NONE when absent. `service` and `method`, each a
   text, are answered as the plan's `action_service` and `action_method`, and with either of them `name` may be left
@@ -89,7 +95,15 @@ from a `start` that answered OK until its `stop`, is the caller's mistake: it is
 answered none never answers another. `finished` records how the action ended. `stop` records itself and answers `exit`.
 `open` finds the plugin by its manifest path exactly as the plan named it, and answers a scoped plugin a config of its
 `settings`, a secrets store that starts empty, paths (`plugin` its directory, `cache` and `config` the directories of
-those names in it) and a log, each the plugin's own and none shared with another plugin. Every call is recorded under
+those names in it) and a log, each the plugin's own and none shared with another plugin. For each of a plugin's
+`services` it answers, under its id, the plugin's own `stub_host_echo` (`test/stub-host/stub_host_echo.h`), a
+definition whose one operation, `plugin_name`, answers the name of the plugin it was made for, so being offered to that
+plugin alone is observable: `echo` carries beside it `stub_host_echo_description`, which `weivel-describe` writes and
+which names no answering function, since one echo is made per plugin; `undescribed` carries no description; and
+`malformed` carries a copy of that description whose `definition` names a struct it does not hold, which
+`weivel_standard_description_check` refuses; `nullDefinition` carries the echo's description beside a NULL definition;
+and `nullId` and `emptyId` are echoes under a NULL and an empty id. As every provider must, it writes the list only
+within the `size` the consumer handed in. Every call is recorded under
 one lock, so a call from another thread, as a blocking `tick` is, never splits a line. Its log writes its record line
 synchronously, which a test fixture may and a provider may not, since `log.write` is not blocking
 (`weivel/services.h`) and a provider buffers an entry or hands it off.
@@ -133,6 +147,15 @@ members in order, a number in the shortest form that reads back as the same doub
   `weivel.log`, as `weivel/host.h` says; when a loaded library declares one of them and a plugin's scope answers it,
   that scope cannot be offered, so the plugin is offered none of it and is not activated, its scope released, and it
   is told as `refused` with a detail, and the plan goes on with the next plugin;
+- a plugin's further services are offered to it alone, each under its own id, once
+  `weivel_standard_description_check` passed its description, whose `answered_by` is never read, as
+  `weivel/scope.h` says, and each stays that plugin's own whatever scope is opened after it; a further service under a
+  NULL or empty id, one of the standard's six ids, an id two of them share, an id a loaded library declares or another
+  plugin of the plan provides, one with a NULL definition, one with no description, one whose description the check
+  refuses, or a NULL list beside a count above zero makes the scope unofferable, so the plugin is offered none of it
+  and is not activated, every offer already made withdrawn, its scope released, and it is told as `refused` with a
+  detail, and the plan goes on with the next plugin; a scope whose provider leaves the list empty offers the four
+  alone;
 - `started`, once, with every plugin's outcome in the plan's order, each plugin of the plan attempted;
 - in `serve` mode, `tick` at once after `started` answered OK, and then whenever the time it answered comes: the
   program reads its clock again before each tick and waits again while it still reads before `next`, so no tick of a
@@ -211,6 +234,10 @@ ran as a child, or ask the program it runs in process through that interface.
   - `{ pause: <milliseconds> }`, which waits that long, a whole number from 1 to 10000, in whatever way its language
     waits;
   - `{ throw: <text> }`, which throws an error of that text;
+  - `{ callScoped: <service id> }`, which gets that id through its layer and, when the get answers a definition, calls
+    its `plugin_name` and writes at `info` through `weivel.log` `<id> answered <name>`, or `<id> absent` when the get
+    answers nothing; the program binds the definition through the description it checked, as it binds the four, so
+    the call reaches the very definition the plugin's scope answered it;
   - `{ provide: <capability id> }`, which provides the plugin's `implements` of that id, an implementation offering
     those operations, through its layer, and writes at `info` through `weivel.log` `provided <capability id>` when the
     provide succeeds, or `refused <code> <subject>` when it is refused, and never throws. Only `contract-mismatch` is a
@@ -319,6 +346,37 @@ seconds of its stop request or, without one, of starting, fails the vector. The 
   under `library-declares-log.json` as a library; the run ends with `stop` after `start`, exit 5. No record line
   witnesses a library loading, since a program need call nothing of a library as it loads it, so the vector judges
   that a plan carrying a library still ends at once with nothing activated, and the load itself is not witnessed.
+
+- `host/a-scope-service-answers-its-plugins-name`: `alpha`'s scope answers an `echo` under `stub.echo`, and its
+  activation's call through that id answers `alpha`;
+- `host/a-plugin-given-no-scope-service-cannot-resolve-it`: `alpha` is given `stub.echo` and `beta`, scoped and
+  consuming the same id, is given none, so `beta`'s get of it answers nothing;
+- `host/two-plugins-given-one-id-each-hear-their-own-name`: `alpha` and `beta` are each given an `echo` under
+  `stub.echo`, and each hears its own name through it;
+- `host/a-scope-service-under-a-standard-id-refuses-its-plugin`: `alpha`'s scope answers an `echo` under
+  `weivel.config`, so `alpha` is told as `refused` with a detail and never activates, while `beta` after it
+  activates;
+- `host/a-scope-service-id-given-twice-refuses-its-plugin`: `alpha`'s scope answers two services under `stub.echo`,
+  with the same outcome;
+- `host/a-scope-service-without-a-description-refuses-its-plugin`: `alpha`'s scope answers an `undescribed` service,
+  with the same outcome;
+- `host/a-scope-service-whose-description-fails-the-check-refuses-its-plugin`: `alpha`'s scope answers a `malformed`
+  service, with the same outcome;
+- `host/a-library-declaring-a-scope-service-id-makes-the-scope-unofferable`: the plan's one library is `stub-host`
+  under `library-declares-a-contract.json`, which declares `stub-host.log`, and `alpha`'s scope answers an `echo`
+  under that id, with the same outcome;
+- `host/a-scope-service-under-a-null-id-refuses-its-plugin`, `host/a-scope-service-under-an-empty-id-refuses-its-plugin`
+  and `host/a-scope-service-with-a-null-definition-refuses-its-plugin`: `alpha`'s scope answers a `nullId`, an
+  `emptyId` and a `nullDefinition` service, each with the same outcome;
+- `host/a-null-scope-service-list-beside-a-count-refuses-its-plugin`: `alpha`'s scope answers its list as NULL beside
+  a count of one, with the same outcome;
+- `host/a-scope-service-under-an-id-another-plugin-provides-refuses-its-plugin`: `gamma`, activated first, provides
+  `gamma:accounts`, and `alpha`'s scope answers an `echo` under that id, so `alpha` is told as `refused` with a detail
+  while `gamma` before it and `beta` after it activate;
+- `host/a-scope-service-answers-its-own-plugin-after-another-scope-opened`: in `action` mode `alpha` and `beta` are
+  each given an `echo` under `stub.echo`, and `alpha`'s action, run once both scopes opened, still hears `alpha`;
+- `host/a-scope-leaving-its-list-empty-offers-the-four-alone`: `alpha`'s scope is answered with its list left empty,
+  so `alpha` reads its `greeting` through `weivel.config` and finds `stub.echo` absent.
 
 ## The `host/contract/` vectors
 

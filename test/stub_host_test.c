@@ -1,6 +1,7 @@
 #include "check.h"
 #include "run.h"
 #include "stub_host.h"
+#include "stub_host_echo.h"
 
 #include "weivel/host.h"
 #include "weivel/library.h"
@@ -618,6 +619,142 @@ static void scope_offers_an_unscoped_plugin_nothing_and_refuses_as_told(void) {
     check_record(RECORD, 4, "each open is recorded");
 }
 
+static const char SERVICES_RUN[] =
+    "{\"mode\":\"serve\",\"plugins\":["
+    "{\"name\":\"gamma\",\"directory\":\"gamma\",\"manifest\":\"gamma/manifest.json\",\"entry\":\"gamma/entry\","
+    "\"scope\":true,\"services\":[{\"id\":\"stub.echo\",\"kind\":\"echo\"},"
+    "{\"id\":\"stub.raw\",\"kind\":\"undescribed\"},{\"id\":\"stub.bad\",\"kind\":\"malformed\"}]},"
+    "{\"name\":\"alpha\",\"directory\":\"alpha\",\"manifest\":\"alpha/manifest.json\",\"entry\":\"alpha/entry\","
+    "\"scope\":true,\"services\":[{\"id\":\"stub.echo\",\"kind\":\"echo\"}]},"
+    "{\"name\":\"delta\",\"directory\":\"delta\",\"manifest\":\"delta/manifest.json\",\"entry\":\"delta/entry\","
+    "\"scope\":true,\"scopeFirstShape\":true,\"services\":[{\"id\":\"stub.echo\",\"kind\":\"echo\"}]}]}";
+
+#define SCOPE_FIRST_SHAPE (offsetof(weivel_standard_scope, storage) + sizeof(void *))
+
+static void start_services_run(void) {
+    weivel_standard_host_plan plan = WEIVEL_INIT(weivel_standard_host_plan);
+    write_run(SERVICES_RUN);
+    CHECK(start_in_work(&plan, NULL) == WEIVEL_STATUS_OK);
+    host()->release_plan(host()->context, &plan);
+}
+
+/** The name the echo of `service` answers, or NULL when it answers none. */
+static const char *echoed_name(const weivel_standard_scope_service *service) {
+    const stub_host_echo *echo = service->definition;
+    const char *name = NULL;
+    if (echo == NULL || echo->plugin_name(echo->context, &name) != WEIVEL_STATUS_OK) {
+        return NULL;
+    }
+    return name;
+}
+
+static void check_echo(const weivel_standard_scope_service *service, const char *plugin) {
+    check_text(service->id, "stub.echo", "an echo's id");
+    CHECK(service->description == stub_host_echo_description());
+    CHECK(weivel_standard_description_check(service->description, NULL) == WEIVEL_STATUS_OK);
+    check_text(echoed_name(service), plugin, "an echo answers the plugin it was made for");
+}
+
+static void scope_answers_each_service_its_plugin_was_given(void) {
+    weivel_standard_scope gamma = WEIVEL_INIT(weivel_standard_scope);
+    weivel_standard_scope alpha = WEIVEL_INIT(weivel_standard_scope);
+    start_services_run();
+    CHECK(open_scope("gamma", &gamma, NULL) == WEIVEL_STATUS_OK);
+    CHECK(open_scope("alpha", &alpha, NULL) == WEIVEL_STATUS_OK);
+    CHECK(gamma.service_count == 3 && gamma.services != NULL);
+    CHECK(alpha.service_count == 1 && alpha.services != NULL);
+    if (gamma.service_count == 3 && alpha.service_count == 1) {
+        check_echo(&gamma.services[0], "gamma");
+        check_echo(&alpha.services[0], "alpha");
+        CHECK(gamma.services[0].definition != alpha.services[0].definition);
+        check_text(gamma.services[1].id, "stub.raw", "an undescribed service's id");
+        CHECK(gamma.services[1].description == NULL);
+        check_text(echoed_name(&gamma.services[1]), "gamma", "an undescribed service is still an echo");
+        check_text(gamma.services[2].id, "stub.bad", "a malformed service's id");
+        CHECK(gamma.services[2].description != NULL);
+        CHECK(weivel_standard_description_check(gamma.services[2].description, NULL) == WEIVEL_STATUS_MALFORMED);
+    }
+    scopes()->release_scope(scopes()->context, &gamma);
+    scopes()->release_scope(scopes()->context, &alpha);
+    CHECK(gamma.services == NULL && gamma.service_count == 0);
+}
+
+static void a_provider_of_the_first_shape_answers_no_services(void) {
+    weivel_standard_scope delta = WEIVEL_INIT(weivel_standard_scope);
+    start_services_run();
+    CHECK(open_scope("delta", &delta, NULL) == WEIVEL_STATUS_OK);
+    CHECK(delta.log != NULL);
+    CHECK(delta.services == NULL && delta.service_count == 0);
+    scopes()->release_scope(scopes()->context, &delta);
+}
+
+static void a_scope_of_the_first_shape_is_written_nothing_beyond_it(void) {
+    static const weivel_standard_scope_service untouched = {"untouched", NULL, NULL};
+    weivel_standard_scope older = WEIVEL_INIT(weivel_standard_scope);
+    start_services_run();
+    older.size = (uint32_t)SCOPE_FIRST_SHAPE;
+    older.services = &untouched;
+    older.service_count = 9;
+    CHECK(open_scope("gamma", &older, NULL) == WEIVEL_STATUS_OK);
+    CHECK(older.log != NULL);
+    CHECK(older.services == &untouched && older.service_count == 9);
+    scopes()->release_scope(scopes()->context, &older);
+    CHECK(older.services == &untouched && older.service_count == 9);
+}
+
+static const char MALFORMED_SERVICES_RUN[] =
+    "{\"mode\":\"serve\",\"plugins\":["
+    "{\"name\":\"epsilon\",\"directory\":\"epsilon\",\"manifest\":\"epsilon/manifest.json\",\"entry\":\"e\","
+    "\"scope\":true,\"services\":[{\"kind\":\"nullId\"},{\"kind\":\"emptyId\"},"
+    "{\"id\":\"stub.none\",\"kind\":\"nullDefinition\"}]},"
+    "{\"name\":\"zeta\",\"directory\":\"zeta\",\"manifest\":\"zeta/manifest.json\",\"entry\":\"e\","
+    "\"scope\":true,\"nullServiceList\":true,\"services\":[{\"id\":\"stub.echo\",\"kind\":\"echo\"}]}]}";
+
+static void scope_answers_the_malformed_entries_a_run_names(void) {
+    weivel_standard_host_plan plan = WEIVEL_INIT(weivel_standard_host_plan);
+    weivel_standard_scope epsilon = WEIVEL_INIT(weivel_standard_scope);
+    weivel_standard_scope zeta = WEIVEL_INIT(weivel_standard_scope);
+    write_run(MALFORMED_SERVICES_RUN);
+    CHECK(start_in_work(&plan, NULL) == WEIVEL_STATUS_OK);
+    host()->release_plan(host()->context, &plan);
+    CHECK(open_scope("epsilon", &epsilon, NULL) == WEIVEL_STATUS_OK);
+    CHECK(epsilon.service_count == 3 && epsilon.services != NULL);
+    if (epsilon.service_count == 3 && epsilon.services != NULL) {
+        CHECK(epsilon.services[0].id == NULL && epsilon.services[0].definition != NULL);
+        check_text(epsilon.services[1].id, "", "an empty id");
+        check_text(epsilon.services[2].id, "stub.none", "a null definition's id");
+        CHECK(epsilon.services[2].definition == NULL);
+        CHECK(epsilon.services[2].description == stub_host_echo_description());
+    }
+    scopes()->release_scope(scopes()->context, &epsilon);
+    CHECK(open_scope("zeta", &zeta, NULL) == WEIVEL_STATUS_OK);
+    CHECK(zeta.services == NULL && zeta.service_count == 1);
+    scopes()->release_scope(scopes()->context, &zeta);
+    CHECK(zeta.services == NULL && zeta.service_count == 0);
+}
+
+static void a_run_file_giving_services_wrongly_refuses_start(void) {
+    static const char PLUGIN[] = "{\"mode\":\"serve\",\"plugins\":[{\"name\":\"alpha\",\"directory\":\"a\","
+                                 "\"manifest\":\"m\",\"entry\":\"e\",";
+    char json[512];
+    snprintf(json, sizeof json, "%s\"scope\":true,\"services\":{}}]}", PLUGIN);
+    check_start_refused(json, "plugins[0].services");
+    snprintf(json, sizeof json, "%s\"scope\":true,\"services\":[{\"id\":\"x\",\"kind\":\"loud\"}]}]}", PLUGIN);
+    check_start_refused(json, "plugins[0].services[0].kind");
+    snprintf(json, sizeof json, "%s\"scope\":true,\"services\":[{\"id\":\"\",\"kind\":\"echo\"}]}]}", PLUGIN);
+    check_start_refused(json, "plugins[0].services[0].id");
+    snprintf(json, sizeof json, "%s\"services\":[{\"id\":\"x\",\"kind\":\"echo\"}]}]}", PLUGIN);
+    check_start_refused(json, "plugins[0].services");
+    snprintf(json, sizeof json, "%s\"scope\":true,\"scopeFirstShape\":1}]}", PLUGIN);
+    check_start_refused(json, "plugins[0].scopeFirstShape");
+    snprintf(json, sizeof json, "%s\"scope\":true,\"services\":[{\"id\":\"x\",\"kind\":\"nullId\"}]}]}", PLUGIN);
+    check_start_refused(json, "plugins[0].services[0].id");
+    snprintf(json, sizeof json, "%s\"scope\":true,\"nullServiceList\":true}]}", PLUGIN);
+    check_start_refused(json, "plugins[0].nullServiceList");
+    snprintf(json, sizeof json, "%s\"scope\":true,\"nullServiceList\":1,\"services\":[]}]}", PLUGIN);
+    check_start_refused(json, "plugins[0].nullServiceList");
+}
+
 typedef void (*any_function)(void);
 typedef const void *(*definition_symbol)(void);
 typedef const weivel_standard_description *(*description_symbol)(void);
@@ -802,6 +939,11 @@ int main(void) {
     stop_answers_the_exit_code();
     scope_answers_a_scoped_plugin_its_own_definitions();
     scope_offers_an_unscoped_plugin_nothing_and_refuses_as_told();
+    scope_answers_each_service_its_plugin_was_given();
+    a_provider_of_the_first_shape_answers_no_services();
+    a_scope_of_the_first_shape_is_written_nothing_beyond_it();
+    scope_answers_the_malformed_entries_a_run_names();
+    a_run_file_giving_services_wrongly_refuses_start();
     the_built_library_exports_what_its_declaration_names();
     the_log_declaration_names_a_log_the_library_exports();
     the_contract_declaration_names_a_description_the_library_exports();
