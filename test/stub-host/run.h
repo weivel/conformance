@@ -43,7 +43,9 @@ typedef enum stub_service_kind {
     /** An echo of the plugin under the empty id. */
     STUB_SERVICE_EMPTY_ID = 5,
     /** The echo's description beside a NULL definition. */
-    STUB_SERVICE_NULL_DEFINITION = 6
+    STUB_SERVICE_NULL_DEFINITION = 6,
+    /** An echo of the plugin with a description that breaks only a convention of the check, its layout the echo's. */
+    STUB_SERVICE_UNCONVENTIONAL = 7
 } stub_service_kind;
 
 /** Every member lives as long as the run, so a definition answered for the plugin stays valid across later calls. */

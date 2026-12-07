@@ -215,9 +215,11 @@ static int read_scope(reading *state, const weivel_json_value *entry, stub_plugi
 }
 
 static int read_service_kind(reading *state, const weivel_json_value *entry, uint32_t *kind, const char *where) {
-    static const char *const NAMES[] = {"echo", "undescribed", "malformed", "nullId", "emptyId", "nullDefinition"};
-    static const uint32_t KINDS[] = {STUB_SERVICE_ECHO,    STUB_SERVICE_UNDESCRIBED, STUB_SERVICE_MALFORMED,
-                                     STUB_SERVICE_NULL_ID, STUB_SERVICE_EMPTY_ID,    STUB_SERVICE_NULL_DEFINITION};
+    static const char *const NAMES[] = {"echo",    "undescribed",    "malformed",     "nullId",
+                                        "emptyId", "nullDefinition", "unconventional"};
+    static const uint32_t KINDS[] = {STUB_SERVICE_ECHO,         STUB_SERVICE_UNDESCRIBED,     STUB_SERVICE_MALFORMED,
+                                     STUB_SERVICE_NULL_ID,      STUB_SERVICE_EMPTY_ID,        STUB_SERVICE_NULL_DEFINITION,
+                                     STUB_SERVICE_UNCONVENTIONAL};
     const char *name = text_member(entry, "kind");
     size_t at;
     for (at = 0; name != NULL && at < sizeof NAMES / sizeof NAMES[0]; at++) {
@@ -226,7 +228,7 @@ static int read_service_kind(reading *state, const weivel_json_value *entry, uin
             return 1;
         }
     }
-    return refuse(state, "%s.kind must be echo, undescribed, malformed, nullId, emptyId or nullDefinition", where);
+    return refuse(state, "%s.kind must be echo, undescribed, malformed, nullId, emptyId, nullDefinition or unconventional", where);
 }
 
 static int names_its_own_id(uint32_t kind) {

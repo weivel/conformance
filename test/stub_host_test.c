@@ -623,7 +623,8 @@ static const char SERVICES_RUN[] =
     "{\"mode\":\"serve\",\"plugins\":["
     "{\"name\":\"gamma\",\"directory\":\"gamma\",\"manifest\":\"gamma/manifest.json\",\"entry\":\"gamma/entry\","
     "\"scope\":true,\"services\":[{\"id\":\"stub.echo\",\"kind\":\"echo\"},"
-    "{\"id\":\"stub.raw\",\"kind\":\"undescribed\"},{\"id\":\"stub.bad\",\"kind\":\"malformed\"}]},"
+    "{\"id\":\"stub.raw\",\"kind\":\"undescribed\"},{\"id\":\"stub.bad\",\"kind\":\"malformed\"},"
+    "{\"id\":\"stub.odd\",\"kind\":\"unconventional\"}]},"
     "{\"name\":\"alpha\",\"directory\":\"alpha\",\"manifest\":\"alpha/manifest.json\",\"entry\":\"alpha/entry\","
     "\"scope\":true,\"services\":[{\"id\":\"stub.echo\",\"kind\":\"echo\"}]},"
     "{\"name\":\"delta\",\"directory\":\"delta\",\"manifest\":\"delta/manifest.json\",\"entry\":\"delta/entry\","
@@ -655,15 +656,32 @@ static void check_echo(const weivel_standard_scope_service *service, const char 
     check_text(echoed_name(service), plugin, "an echo answers the plugin it was made for");
 }
 
+/** An unconventional service breaks only a convention of the check: its layout is the echo's, member for member. */
+static void check_unconventional(const weivel_standard_scope_service *service) {
+    weivel_standard_refusal refusal = WEIVEL_INIT(weivel_standard_refusal);
+    const weivel_standard_description *echo = stub_host_echo_description();
+    check_text(service->id, "stub.odd", "an unconventional service's id");
+    CHECK(service->description != NULL && service->description != echo);
+    CHECK(weivel_standard_description_check(service->description, &refusal) == WEIVEL_STATUS_MALFORMED);
+    check_text(refusal.path, "operations[0].parameters[1].element", "the convention the check refuses");
+    weivel_standard_refusal_release(&refusal);
+    if (service->description != NULL) {
+        CHECK(service->description->types == echo->types);
+        CHECK(service->description->operations[0].offset == echo->operations[0].offset);
+        CHECK(service->description->operations[0].parameters[1].kind == echo->operations[0].parameters[1].kind);
+    }
+    check_text(echoed_name(service), "gamma", "an unconventional service is still an echo");
+}
+
 static void scope_answers_each_service_its_plugin_was_given(void) {
     weivel_standard_scope gamma = WEIVEL_INIT(weivel_standard_scope);
     weivel_standard_scope alpha = WEIVEL_INIT(weivel_standard_scope);
     start_services_run();
     CHECK(open_scope("gamma", &gamma, NULL) == WEIVEL_STATUS_OK);
     CHECK(open_scope("alpha", &alpha, NULL) == WEIVEL_STATUS_OK);
-    CHECK(gamma.service_count == 3 && gamma.services != NULL);
+    CHECK(gamma.service_count == 4 && gamma.services != NULL);
     CHECK(alpha.service_count == 1 && alpha.services != NULL);
-    if (gamma.service_count == 3 && alpha.service_count == 1) {
+    if (gamma.service_count == 4 && alpha.service_count == 1) {
         check_echo(&gamma.services[0], "gamma");
         check_echo(&alpha.services[0], "alpha");
         CHECK(gamma.services[0].definition != alpha.services[0].definition);
@@ -673,6 +691,7 @@ static void scope_answers_each_service_its_plugin_was_given(void) {
         check_text(gamma.services[2].id, "stub.bad", "a malformed service's id");
         CHECK(gamma.services[2].description != NULL);
         CHECK(weivel_standard_description_check(gamma.services[2].description, NULL) == WEIVEL_STATUS_MALFORMED);
+        check_unconventional(&gamma.services[3]);
     }
     scopes()->release_scope(scopes()->context, &gamma);
     scopes()->release_scope(scopes()->context, &alpha);
