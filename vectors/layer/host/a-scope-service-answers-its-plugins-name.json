@@ -1,0 +1,53 @@
+{
+  "id": "host/a-scope-service-answers-its-plugins-name",
+  "op": "host",
+  "covers": "host",
+  "given": {
+    "stubHost": {
+      "mode": "serve",
+      "plugins": [
+        {
+          "name": "alpha",
+          "directory": "alpha",
+          "manifest": "alpha/manifest.json",
+          "scope": true,
+          "services": [
+            {
+              "id": "stub.echo",
+              "kind": "echo"
+            }
+          ]
+        }
+      ]
+    },
+    "plugins": [
+      {
+        "name": "alpha",
+        "consumes": [
+          "weivel.log",
+          "stub.echo"
+        ],
+        "activate": [
+          {
+            "callScoped": "stub.echo"
+          }
+        ]
+      }
+    ],
+    "stopAfter": "tick 1 first"
+  },
+  "then": {
+    "record": {
+      "equals": [
+        "start",
+        "open alpha scoped",
+        "log alpha info \"stub.echo answered alpha\"",
+        "started 1",
+        "outcome alpha activated no-detail",
+        "tick 1 first",
+        "stop"
+      ]
+    },
+    "exit": 0
+  }
+}
