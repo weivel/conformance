@@ -151,7 +151,7 @@ members in order, a number in the shortest form that reads back as the same doub
   `weivel_standard_description_check` passed its description, whose `answered_by` is never read, as
   `weivel/scope.h` says, and each stays that plugin's own whatever scope is opened after it; a further service under a
   NULL or empty id, one of the standard's six ids, an id two of them share, an id a loaded library declares or another
-  plugin of the plan provides, one with a NULL definition, one with no description, one whose description the check
+  plugin has registered when the scope opens, one with a NULL definition, one with no description, one whose description the check
   refuses, or a NULL list beside a count above zero makes the scope unofferable, so the plugin is offered none of it
   and is not activated, every offer already made withdrawn, its scope released, and it is told as `refused` with a
   detail, and the plan goes on with the next plugin; a scope whose provider leaves the list empty offers the four
