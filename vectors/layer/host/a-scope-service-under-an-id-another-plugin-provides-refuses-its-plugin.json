@@ -1,0 +1,89 @@
+{
+  "id": "host/a-scope-service-under-an-id-another-plugin-provides-refuses-its-plugin",
+  "op": "host",
+  "covers": "host",
+  "given": {
+    "stubHost": {
+      "mode": "serve",
+      "plugins": [
+        {
+          "name": "gamma",
+          "directory": "gamma",
+          "manifest": "gamma/manifest.json",
+          "scope": true
+        },
+        {
+          "name": "alpha",
+          "directory": "alpha",
+          "manifest": "alpha/manifest.json",
+          "scope": true,
+          "services": [
+            {
+              "id": "gamma:accounts",
+              "kind": "echo"
+            }
+          ]
+        },
+        {
+          "name": "beta",
+          "directory": "beta",
+          "manifest": "beta/manifest.json",
+          "scope": true
+        }
+      ]
+    },
+    "plugins": [
+      {
+        "name": "gamma",
+        "activate": [
+          {
+            "log": "up"
+          }
+        ],
+        "provides": {
+          "gamma:accounts": {
+            "login": {
+              "answer": "gamma"
+            }
+          }
+        }
+      },
+      {
+        "name": "alpha",
+        "activate": [
+          {
+            "throw": "alpha was activated with a scope that could not be offered"
+          }
+        ]
+      },
+      {
+        "name": "beta",
+        "activate": [
+          {
+            "log": "up"
+          }
+        ]
+      }
+    ],
+    "stopAfter": "tick 1 first"
+  },
+  "then": {
+    "record": {
+      "equals": [
+        "start",
+        "open gamma scoped",
+        "log gamma info \"up\"",
+        "open alpha scoped",
+        "open beta scoped",
+        "log beta info \"up\"",
+        "started 3",
+        "outcome gamma activated no-detail",
+        "outcome alpha refused detail",
+        "outcome beta activated no-detail",
+        "tick 1 first",
+        "stop"
+      ]
+    },
+    "exit": 0
+  }
+}

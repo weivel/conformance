@@ -1,0 +1,62 @@
+{
+  "id": "host/a-scope-leaving-its-list-empty-offers-the-four-alone",
+  "op": "host",
+  "covers": "host",
+  "given": {
+    "stubHost": {
+      "mode": "serve",
+      "plugins": [
+        {
+          "name": "alpha",
+          "directory": "alpha",
+          "manifest": "alpha/manifest.json",
+          "scope": true,
+          "scopeFirstShape": true,
+          "services": [
+            {
+              "id": "stub.echo",
+              "kind": "echo"
+            }
+          ],
+          "settings": {
+            "greeting": "hello"
+          }
+        }
+      ]
+    },
+    "plugins": [
+      {
+        "name": "alpha",
+        "consumes": [
+          "weivel.config",
+          "weivel.log",
+          "stub.echo"
+        ],
+        "activate": [
+          {
+            "logSetting": "greeting"
+          },
+          {
+            "callScoped": "stub.echo"
+          }
+        ]
+      }
+    ],
+    "stopAfter": "tick 1 first"
+  },
+  "then": {
+    "record": {
+      "equals": [
+        "start",
+        "open alpha scoped",
+        "log alpha info \"greeting=hello\"",
+        "log alpha info \"stub.echo absent\"",
+        "started 1",
+        "outcome alpha activated no-detail",
+        "tick 1 first",
+        "stop"
+      ]
+    },
+    "exit": 0
+  }
+}
