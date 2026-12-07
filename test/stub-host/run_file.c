@@ -214,6 +214,73 @@ static int read_scope(reading *state, const weivel_json_value *entry, stub_plugi
     return 1;
 }
 
+static int read_service_kind(reading *state, const weivel_json_value *entry, uint32_t *kind, const char *where) {
+    static const char *const NAMES[] = {"echo", "undescribed", "malformed"};
+    static const uint32_t KINDS[] = {STUB_SERVICE_ECHO, STUB_SERVICE_UNDESCRIBED, STUB_SERVICE_MALFORMED};
+    const char *name = text_member(entry, "kind");
+    size_t at;
+    for (at = 0; name != NULL && at < sizeof NAMES / sizeof NAMES[0]; at++) {
+        if (strcmp(name, NAMES[at]) == 0) {
+            *kind = KINDS[at];
+            return 1;
+        }
+    }
+    return refuse(state, "%s.kind must be echo, undescribed or malformed", where);
+}
+
+static int read_service(reading *state, const weivel_json_value *entry, stub_plugin *plugin, size_t index,
+                        const char *plugin_where) {
+    char where[96];
+    const char *id = text_member(entry, "id");
+    snprintf(where, sizeof where, "%s.services[%lu]", plugin_where, (unsigned long)index);
+    if (weivel_json_kind_of(entry) != WEIVEL_JSON_OBJECT) {
+        return refuse(state, "%s must be an object", where);
+    }
+    if (id == NULL || id[0] == '\0') {
+        return refuse(state, "%s.id must be a non-empty text", where);
+    }
+    if (!read_service_kind(state, entry, &plugin->service_kinds[index], where)) {
+        return 0;
+    }
+    plugin->services[index].id = stub_copy_text(id);
+    return plugin->services[index].id != NULL || out_of_memory(state);
+}
+
+/** The further services a scoped plugin's scope answers, each an id and a kind, in the file's order. */
+static int read_services(reading *state, const weivel_json_value *entry, stub_plugin *plugin, const char *where) {
+    const weivel_json_value *services = weivel_json_object_get(entry, "services");
+    size_t count;
+    size_t at;
+    if (services == NULL) {
+        return 1;
+    }
+    if (weivel_json_kind_of(services) != WEIVEL_JSON_ARRAY) {
+        return refuse(state, "%s.services must be a list", where);
+    }
+    if (!plugin->scoped) {
+        return refuse(state, "%s.services needs scope true", where);
+    }
+    count = weivel_json_array_length(services);
+    plugin->services = calloc(count + 1, sizeof *plugin->services);
+    plugin->service_kinds = calloc(count + 1, sizeof *plugin->service_kinds);
+    if (plugin->services == NULL || plugin->service_kinds == NULL) {
+        return out_of_memory(state);
+    }
+    plugin->service_count = count;
+    for (at = 0; at < count; at++) {
+        if (!read_service(state, weivel_json_array_at(services, at), plugin, at, where)) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+static int read_first_shape(reading *state, const weivel_json_value *entry, stub_plugin *plugin, const char *where) {
+    const weivel_json_value *first_shape = weivel_json_object_get(entry, "scopeFirstShape");
+    return first_shape == NULL || weivel_json_as_bool(first_shape, &plugin->first_shape_scope) ||
+           refuse(state, "%s.scopeFirstShape must be a boolean", where);
+}
+
 static int read_plugin_paths(reading *state, const weivel_json_value *entry, stub_plugin *plugin, const char *where) {
     static const char CACHE[] = "/cache";
     static const char CONFIG[] = "/config";
@@ -270,6 +337,7 @@ static int read_plugin(reading *state, const weivel_json_value *entry, size_t in
         return out_of_memory(state);
     }
     return read_plugin_paths(state, entry, plugin, where) && read_scope(state, entry, plugin, where) &&
+           read_first_shape(state, entry, plugin, where) && read_services(state, entry, plugin, where) &&
            read_settings(state, entry, plugin, where);
 }
 
@@ -524,6 +592,11 @@ static void free_plugin(stub_plugin *plugin) {
     free(plugin->cache_directory);
     free(plugin->config_directory);
     free(plugin->scope_refusal);
+    for (at = 0; plugin->services != NULL && at < plugin->service_count; at++) {
+        free((void *)plugin->services[at].id);
+    }
+    free(plugin->services);
+    free(plugin->service_kinds);
     for (at = 0; at < plugin->setting_count; at++) {
         free(plugin->settings[at].key);
         free((void *)plugin->settings[at].value.text);
