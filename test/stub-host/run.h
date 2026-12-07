@@ -17,6 +17,8 @@
 #include "weivel/services.h"
 #include "weivel/value.h"
 
+#include "stub_host_echo.h"
+
 typedef struct stub_setting {
     char *key;
     weivel_standard_setting_value value;
@@ -27,6 +29,16 @@ typedef struct stub_secret {
     uint8_t *bytes;
     size_t length;
 } stub_secret;
+
+/** What a further service of a plugin's scope is, as `stub-host.json` names its kind. */
+typedef enum stub_service_kind {
+    /** An echo of the plugin, with its description. */
+    STUB_SERVICE_ECHO = 1,
+    /** An echo of the plugin with no description. */
+    STUB_SERVICE_UNDESCRIBED = 2,
+    /** An echo of the plugin with a description the check refuses. */
+    STUB_SERVICE_MALFORMED = 3
+} stub_service_kind;
 
 /** Every member lives as long as the run, so a definition answered for the plugin stays valid across later calls. */
 typedef struct stub_plugin {
@@ -39,6 +51,13 @@ typedef struct stub_plugin {
     int scoped;
     /** The detail `open` refuses the plugin's scope with, or NULL when it opens. */
     char *scope_refusal;
+    /** Whether `open` answers the plugin's scope as a provider built before the scope's further services would. */
+    int first_shape_scope;
+    /** The further services its scope answers, each id the run's own; definitions are set by stub_scope_prepare. */
+    weivel_standard_scope_service *services;
+    /** A stub_service_kind per service. */
+    uint32_t *service_kinds;
+    size_t service_count;
     stub_setting *settings;
     size_t setting_count;
     stub_secret *secrets;
@@ -47,6 +66,7 @@ typedef struct stub_plugin {
     weivel_standard_secrets secrets_definition;
     weivel_standard_paths paths;
     weivel_standard_log log;
+    stub_host_echo echo;
 } stub_plugin;
 
 typedef struct stub_run {
@@ -88,7 +108,10 @@ void stub_run_free(stub_run *run);
 /** The plugin whose manifest path is `manifest`, as the plan named it, or NULL. */
 stub_plugin *stub_run_plugin_by_manifest(const stub_run *run, const char *manifest);
 
-/** Gives each plugin of the run its config, secrets, paths and log, each with the plugin as its context. */
+/**
+ * Gives each plugin of the run its config, secrets, paths, log and echo, each with the plugin as its context, and each
+ * of its further services its definition and description.
+ */
 void stub_scope_prepare(stub_run *run);
 
 /** The run `start` read, or NULL before one was read. */

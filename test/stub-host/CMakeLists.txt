@@ -35,6 +35,11 @@ if(NOT WIN32)
     target_link_libraries(stub_host_objects PUBLIC Threads::Threads m)
 endif()
 
+weivel_describe(stub_host_objects
+    HEADERS ${weivel_standard_SOURCE_DIR}/include/weivel/services.h stub_host_echo.h
+    PREFIX stub_host_described_echo_
+    SERVICE stub_host_echo SYMBOL stub_host_echo_description)
+
 add_library(stub-host SHARED)
 target_link_libraries(stub-host PRIVATE stub_host_objects)
 set(stub_host_standard_headers ${weivel_standard_SOURCE_DIR}/include/weivel)
