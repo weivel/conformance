@@ -151,11 +151,11 @@ members in order, a number in the shortest form that reads back as the same doub
   `weivel_standard_description_check` passed its description, whose `answered_by` is never read, as
   `weivel/scope.h` says, and each stays that plugin's own whatever scope is opened after it; a further service under a
   NULL or empty id, one of the standard's six ids, an id two of them share, an id a loaded library declares or another
-  plugin has registered when the scope opens, one with a NULL definition, one with no description, one whose description the check
-  refuses, or a NULL list beside a count above zero makes the scope unofferable, so the plugin is offered none of it
-  and is not activated, every offer already made withdrawn, its scope released, and it is told as `refused` with a
-  detail, and the plan goes on with the next plugin; a scope whose provider leaves the list empty offers the four
-  alone;
+  plugin has registered when the scope opens, one with a NULL definition, one with no description, one whose
+  description the check refuses, or a NULL list beside a count above zero makes the scope unofferable, so the plugin is
+  offered none of it and is not activated, every offer already made withdrawn, its scope released, and it is told as
+  `refused` with a detail, and the plan goes on with the next plugin; a scope whose provider leaves the list empty
+  offers the four alone;
 - `started`, once, with every plugin's outcome in the plan's order, each plugin of the plan attempted;
 - in `serve` mode, `tick` at once after `started` answered OK, and then whenever the time it answered comes: the
   program reads its clock again before each tick and waits again while it still reads before `next`, so no tick of a
@@ -356,6 +356,9 @@ seconds of its stop request or, without one, of starting, fails the vector. The 
 - `host/a-scope-service-under-a-standard-id-refuses-its-plugin`: `alpha`'s scope answers an `echo` under
   `weivel.config`, so `alpha` is told as `refused` with a detail and never activates, while `beta` after it
   activates;
+- `host/a-scope-service-under-a-withheld-standard-id-refuses-its-plugin`: `alpha`'s scope answers an `echo` under
+  `weivel.host`, an id no definition of the four holds, so only the refusal of the standard's own ids stands between
+  it and the offer, with the same outcome;
 - `host/a-scope-service-id-given-twice-refuses-its-plugin`: `alpha`'s scope answers two services under `stub.echo`,
   with the same outcome;
 - `host/a-scope-service-without-a-description-refuses-its-plugin`: `alpha`'s scope answers an `undescribed` service,
@@ -373,6 +376,10 @@ seconds of its stop request or, without one, of starting, fails the vector. The 
 - `host/a-scope-service-under-an-id-another-plugin-provides-refuses-its-plugin`: `gamma`, activated first, provides
   `gamma:accounts`, and `alpha`'s scope answers an `echo` under that id, so `alpha` is told as `refused` with a detail
   while `gamma` before it and `beta` after it activate;
+- `host/a-refused-scope-withdraws-the-services-it-already-offered`: `alpha`'s scope answers an `echo` under
+  `beta:accounts` and then a `nullDefinition` service, so its first service is offered before the second refuses the
+  scope; `alpha` is told as `refused` with a detail, and `beta` after it, which provides `beta:accounts`, activates,
+  which it could not while the offer to `alpha` stood;
 - `host/a-scope-service-answers-its-own-plugin-after-another-scope-opened`: in `action` mode `alpha` and `beta` are
   each given an `echo` under `stub.echo`, and `alpha`'s action, run once both scopes opened, still hears `alpha`;
 - `host/a-scope-leaving-its-list-empty-offers-the-four-alone`: `alpha`'s scope is answered with its list left empty,
