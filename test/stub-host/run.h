@@ -37,7 +37,13 @@ typedef enum stub_service_kind {
     /** An echo of the plugin with no description. */
     STUB_SERVICE_UNDESCRIBED = 2,
     /** An echo of the plugin with a description the check refuses. */
-    STUB_SERVICE_MALFORMED = 3
+    STUB_SERVICE_MALFORMED = 3,
+    /** An echo of the plugin under a NULL id. */
+    STUB_SERVICE_NULL_ID = 4,
+    /** An echo of the plugin under the empty id. */
+    STUB_SERVICE_EMPTY_ID = 5,
+    /** The echo's description beside a NULL definition. */
+    STUB_SERVICE_NULL_DEFINITION = 6
 } stub_service_kind;
 
 /** Every member lives as long as the run, so a definition answered for the plugin stays valid across later calls. */
@@ -53,6 +59,8 @@ typedef struct stub_plugin {
     char *scope_refusal;
     /** Whether `open` answers the plugin's scope as a provider built before the scope's further services would. */
     int first_shape_scope;
+    /** Whether `open` answers its services as a NULL list beside their count. */
+    int null_service_list;
     /** The further services its scope answers, each id the run's own; definitions are set by stub_scope_prepare. */
     weivel_standard_scope_service *services;
     /** A stub_service_kind per service. */
