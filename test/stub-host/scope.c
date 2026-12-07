@@ -370,6 +370,30 @@ static weivel_status echo_plugin_name(void *context, const char **name) {
 /** The echo's description with its `definition` naming a struct it does not hold, which the check refuses. */
 static weivel_standard_description malformed_echo_description;
 
+#define ECHO_PARAMETERS 2
+
+/**
+ * The echo's description with an `element` set on its TEXT answer `name`, which the check refuses as a convention while
+ * every struct, offset and kind stays the echo's, so only the check stands between it and a binding.
+ */
+static weivel_standard_description unconventional_echo_description;
+static weivel_standard_described_operation unconventional_echo_operation;
+static weivel_standard_described_parameter unconventional_echo_parameters[ECHO_PARAMETERS];
+
+static const weivel_standard_description *unconventional_description(void) {
+    const weivel_standard_description *echo = stub_host_echo_description();
+    size_t at;
+    unconventional_echo_description = *echo;
+    unconventional_echo_operation = echo->operations[0];
+    for (at = 0; at < ECHO_PARAMETERS && at < unconventional_echo_operation.parameter_count; at++) {
+        unconventional_echo_parameters[at] = unconventional_echo_operation.parameters[at];
+    }
+    unconventional_echo_parameters[ECHO_PARAMETERS - 1].element = WEIVEL_STANDARD_DESCRIBED_U32;
+    unconventional_echo_operation.parameters = unconventional_echo_parameters;
+    unconventional_echo_description.operations = &unconventional_echo_operation;
+    return &unconventional_echo_description;
+}
+
 static const weivel_standard_description *description_of(uint32_t kind) {
     switch (kind) {
     case STUB_SERVICE_ECHO:
@@ -380,6 +404,8 @@ static const weivel_standard_description *description_of(uint32_t kind) {
         return &malformed_echo_description;
     case STUB_SERVICE_UNDESCRIBED:
         return NULL;
+    case STUB_SERVICE_UNCONVENTIONAL:
+        return unconventional_description();
     default:
         return stub_host_echo_description();
     }

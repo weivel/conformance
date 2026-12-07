@@ -64,7 +64,7 @@ is an object:
   config's starting values.
 - `services`, given only with `scope: true`, lists the further services the plugin's scope answers
   (`weivel/scope.h`), in order, each `{ "id": <non-empty text>, "kind": <kind> }`, the kind one of `echo`,
-  `undescribed`, `malformed` and `nullDefinition`, or `{ "kind": "nullId" }` or `{ "kind": "emptyId" }`, which name no
+  `undescribed`, `malformed`, `unconventional` and `nullDefinition`, or `{ "kind": "nullId" }` or `{ "kind": "emptyId" }`, which name no
   `id` and are answered under a NULL and an empty id. `nullServiceList: true`, with at least one service, answers the
   list as NULL beside its count. `scopeFirstShape: true` answers the plugin's scope leaving the list empty, as a
   provider writing nothing past `storage` does, so its program is offered the four alone.
@@ -101,7 +101,9 @@ definition whose one operation, `plugin_name`, answers the name of the plugin it
 plugin alone is observable: `echo` carries beside it `stub_host_echo_description`, which `weivel-describe` writes and
 which names no answering function, since one echo is made per plugin; `undescribed` carries no description; and
 `malformed` carries a copy of that description whose `definition` names a struct it does not hold, which
-`weivel_standard_description_check` refuses; `nullDefinition` carries the echo's description beside a NULL definition;
+`weivel_standard_description_check` refuses; `unconventional` carries a copy whose TEXT answer `name` sets an
+`element`, which the check refuses at `operations[0].parameters[1].element` while every struct, offset and kind stays
+the echo's, so a binding's own reading accepts it and only the check refuses it; `nullDefinition` carries the echo's description beside a NULL definition;
 and `nullId` and `emptyId` are echoes under a NULL and an empty id. As every provider must, it writes the list only
 within the `size` the consumer handed in. Every call is recorded under
 one lock, so a call from another thread, as a blocking `tick` is, never splits a line. Its log writes its record line
@@ -365,6 +367,9 @@ seconds of its stop request or, without one, of starting, fails the vector. The 
   with the same outcome;
 - `host/a-scope-service-whose-description-fails-the-check-refuses-its-plugin`: `alpha`'s scope answers a `malformed`
   service, with the same outcome;
+- `host/a-scope-service-whose-description-breaks-only-a-convention-refuses-its-plugin`: `alpha`'s scope answers an
+  `unconventional` service, with the same outcome, which a program binding a description it never checked would not
+  reach;
 - `host/a-library-declaring-a-scope-service-id-makes-the-scope-unofferable`: the plan's one library is `stub-host`
   under `library-declares-a-contract.json`, which declares `stub-host.log`, and `alpha`'s scope answers an `echo`
   under that id, with the same outcome;
