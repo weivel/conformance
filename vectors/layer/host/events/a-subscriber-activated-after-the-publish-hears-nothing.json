@@ -1,0 +1,75 @@
+{
+  "id": "host/events/a-subscriber-activated-after-the-publish-hears-nothing",
+  "op": "host",
+  "covers": "host",
+  "given": {
+    "stubHost": {
+      "mode": "serve",
+      "plugins": [
+        {
+          "name": "alpha",
+          "directory": "alpha",
+          "manifest": "alpha/manifest.json",
+          "scope": true
+        },
+        {
+          "name": "beta",
+          "directory": "beta",
+          "manifest": "beta/manifest.json",
+          "scope": true
+        }
+      ]
+    },
+    "plugins": [
+      {
+        "name": "alpha",
+        "events": {
+          "publishes": [
+            "alpha.said"
+          ]
+        },
+        "activate": [
+          {
+            "publish": {
+              "topic": "alpha.said",
+              "payload": 1
+            }
+          }
+        ]
+      },
+      {
+        "name": "beta",
+        "events": {
+          "subscribes": [
+            "alpha.said"
+          ]
+        },
+        "activate": [
+          {
+            "subscribe": "alpha.said"
+          },
+          {
+            "log": "up"
+          }
+        ]
+      }
+    ],
+    "stopAfter": "tick 1 first"
+  },
+  "then": {
+    "record": {
+      "equals": [
+        "start",
+        "open alpha scoped",
+        "open beta scoped",
+        "log beta info \"up\"",
+        "started 2",
+        "outcome alpha activated no-detail",
+        "outcome beta activated no-detail",
+        "tick 1 first",
+        "stop"
+      ]
+    },
+    "exit": 0
+  }
+}

@@ -107,6 +107,10 @@ typedef struct stub_run {
     size_t refused_tick;
     /** The number of the tick answered with a `has_next` other than 0 or 1, counting from 1, or 0 when none is. */
     size_t malformed_tick;
+    /** The plan's `event_queue_capacity`, 0 for the program's default. */
+    uint32_t event_queue_capacity;
+    /** 1 when the file gives `eventQueueCapacity`, which a plan that cannot hold it makes `start` refuse. */
+    int event_queue_capacity_given;
 } stub_run;
 
 /**

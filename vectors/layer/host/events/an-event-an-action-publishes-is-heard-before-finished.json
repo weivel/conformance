@@ -1,0 +1,67 @@
+{
+  "id": "host/events/an-event-an-action-publishes-is-heard-before-finished",
+  "op": "host",
+  "covers": "host",
+  "given": {
+    "stubHost": {
+      "mode": "action",
+      "plugins": [
+        {
+          "name": "alpha",
+          "directory": "alpha",
+          "manifest": "alpha/manifest.json",
+          "scope": true
+        }
+      ],
+      "action": {
+        "plugin": "alpha",
+        "name": "say"
+      }
+    },
+    "plugins": [
+      {
+        "name": "alpha",
+        "events": {
+          "publishes": [
+            "alpha.said"
+          ],
+          "subscribes": [
+            "alpha.said"
+          ]
+        },
+        "activate": [
+          {
+            "subscribe": "alpha.said"
+          }
+        ],
+        "actions": {
+          "say": {
+            "steps": [
+              {
+                "publish": {
+                  "topic": "alpha.said",
+                  "payload": "hello"
+                }
+              }
+            ],
+            "answer": "said"
+          }
+        }
+      }
+    ]
+  },
+  "then": {
+    "record": {
+      "equals": [
+        "start",
+        "open alpha scoped",
+        "started 1",
+        "outcome alpha activated no-detail",
+        "log alpha info \"heard alpha alpha.said from alpha \\\"hello\\\" dropped 0\"",
+        "finished result \"said\"",
+        "stop"
+      ]
+    },
+    "exit": 0
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "id": "validate/accepts-an-events-declaration",
+  "op": "validate",
+  "covers": "12.6",
+  "given": {
+    "schema": "plugin.schema.json",
+    "manifest": {
+      "importName": "config-ledger",
+      "api": 2,
+      "language": "c",
+      "events": {
+        "publishes": [
+          "ledger.saved"
+        ],
+        "subscribes": [
+          "clock.tick",
+          "ledger.saved",
+          "weivel-tools.ready"
+        ]
+      }
+    }
+  },
+  "then": {
+    "valid": true,
+    "paths": {
+      "equals": []
+    },
+    "refusal": null
+  }
+}

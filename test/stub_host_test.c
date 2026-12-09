@@ -249,6 +249,28 @@ static void a_method_run_refuses_a_plan_too_old_to_hold_it(void) {
     }
 }
 
+static void a_run_answers_its_event_queue_capacity(void) {
+    weivel_standard_host_plan plan = WEIVEL_INIT(weivel_standard_host_plan);
+    older_plan older;
+    weivel_standard_service_refusal refusal = WEIVEL_INIT(weivel_standard_service_refusal);
+    size_t older_size = offsetof(weivel_standard_host_plan, event_queue_capacity);
+    write_run("{\"mode\":\"serve\",\"plugins\":[],\"eventQueueCapacity\":5}");
+    CHECK(start_in_work(&plan, NULL) == WEIVEL_STATUS_OK);
+    CHECK(plan.event_queue_capacity == 5);
+    host()->release_plan(host()->context, &plan);
+    CHECK(plan.event_queue_capacity == 0 && plan.storage == NULL);
+    write_run("{\"mode\":\"serve\",\"plugins\":[]}");
+    CHECK(start_in_work(&plan, NULL) == WEIVEL_STATUS_OK);
+    CHECK(plan.event_queue_capacity == 0);
+    host()->release_plan(host()->context, &plan);
+    start_older(&older, older_size);
+    write_run("{\"mode\":\"serve\",\"plugins\":[],\"eventQueueCapacity\":0}");
+    CHECK(start_in_work(&older.plan, &refusal) == WEIVEL_STATUS_REFUSED);
+    CHECK(is_untouched(&older, older_size));
+    CHECK(refusal.detail != NULL && strstr(refusal.detail, "too old") != NULL);
+    host()->release_refusal(host()->context, &refusal);
+}
+
 static void check_start_refused(const char *json, const char *needle) {
     weivel_standard_host_plan plan = WEIVEL_INIT(weivel_standard_host_plan);
     weivel_standard_service_refusal refusal = WEIVEL_INIT(weivel_standard_service_refusal);
@@ -281,6 +303,8 @@ static void a_run_file_that_breaks_its_shape_refuses_start(void) {
     check_start_refused("{\"mode\":\"serve\",\"plugins\":[],\"ticks\":[40,40]}", "ticks[1]");
     check_start_refused("{\"mode\":\"serve\",\"plugins\":[],\"refuse\":{\"tick\":0}}", "refuse.tick");
     check_start_refused("{\"mode\":\"serve\",\"plugins\":[],\"malformedTick\":0}", "malformedTick");
+    check_start_refused("{\"mode\":\"serve\",\"plugins\":[],\"eventQueueCapacity\":-1}", "eventQueueCapacity");
+    check_start_refused("{\"mode\":\"serve\",\"plugins\":[],\"eventQueueCapacity\":\"2\"}", "eventQueueCapacity");
     check_start_refused("{\"mode\":\"serve\",\"plugins\":[],\"malformedTick\":\"1\"}", "malformedTick");
     check_start_refused("{\"mode\":\"action\",\"plugins\":[{\"name\":\"alpha\",\"directory\":\"a\",\"manifest\":\"m\","
                         "\"entry\":\"e\"}],\"action\":{\"plugin\":\"alpha\"}}",
@@ -943,6 +967,7 @@ int main(void) {
     one_of_service_and_method_is_answered_as_given();
     a_plan_from_an_older_consumer_is_written_only_within_its_size();
     a_method_run_refuses_a_plan_too_old_to_hold_it();
+    a_run_answers_its_event_queue_capacity();
     a_run_file_that_breaks_its_shape_refuses_start();
     a_start_told_to_refuse_records_only_itself();
     start_refuses_a_call_that_is_not_well_made();

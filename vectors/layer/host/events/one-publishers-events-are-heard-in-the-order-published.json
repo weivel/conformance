@@ -1,0 +1,86 @@
+{
+  "id": "host/events/one-publishers-events-are-heard-in-the-order-published",
+  "op": "host",
+  "covers": "host",
+  "given": {
+    "stubHost": {
+      "mode": "serve",
+      "plugins": [
+        {
+          "name": "alpha",
+          "directory": "alpha",
+          "manifest": "alpha/manifest.json",
+          "scope": true
+        },
+        {
+          "name": "beta",
+          "directory": "beta",
+          "manifest": "beta/manifest.json",
+          "scope": true
+        }
+      ]
+    },
+    "plugins": [
+      {
+        "name": "alpha",
+        "events": {
+          "subscribes": [
+            "beta.said"
+          ]
+        },
+        "activate": [
+          {
+            "subscribe": "beta.said"
+          }
+        ]
+      },
+      {
+        "name": "beta",
+        "events": {
+          "publishes": [
+            "beta.said"
+          ]
+        },
+        "activate": [
+          {
+            "publish": {
+              "topic": "beta.said",
+              "payload": 1
+            }
+          },
+          {
+            "publish": {
+              "topic": "beta.said",
+              "payload": 2
+            }
+          },
+          {
+            "publish": {
+              "topic": "beta.said",
+              "payload": 3
+            }
+          }
+        ]
+      }
+    ],
+    "stopAfter": "tick 1 first"
+  },
+  "then": {
+    "record": {
+      "equals": [
+        "start",
+        "open alpha scoped",
+        "open beta scoped",
+        "log alpha info \"heard alpha beta.said from beta 1 dropped 0\"",
+        "log alpha info \"heard alpha beta.said from beta 2 dropped 0\"",
+        "log alpha info \"heard alpha beta.said from beta 3 dropped 0\"",
+        "started 2",
+        "outcome alpha activated no-detail",
+        "outcome beta activated no-detail",
+        "tick 1 first",
+        "stop"
+      ]
+    },
+    "exit": 0
+  }
+}

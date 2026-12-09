@@ -1,0 +1,30 @@
+{
+  "id": "validate/refuses-a-topic-declared-twice",
+  "op": "validate",
+  "covers": "12.6",
+  "given": {
+    "schema": "plugin.schema.json",
+    "manifest": {
+      "importName": "config-ledger",
+      "api": 2,
+      "language": "c",
+      "events": {
+        "publishes": [
+          "ledger.saved",
+          "ledger.saved"
+        ],
+        "subscribes": [
+          "ledger.saved"
+        ]
+      }
+    }
+  },
+  "then": {
+    "valid": false,
+    "paths": {
+      "equals": [
+        "events.publishes[1]"
+      ]
+    }
+  }
+}

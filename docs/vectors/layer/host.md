@@ -53,7 +53,8 @@ is an object:
   "ticks": [40, 80],
   "exit": 0,
   "refuse": { "start": "told to refuse", "started": "will not run on", "tick": 2 },
-  "malformedTick": 3
+  "malformedTick": 3,
+  "eventQueueCapacity": 2
 }
 ```
 
@@ -83,6 +84,9 @@ is an object:
   refuse after recording its outcomes; `refuse.tick`, a number from 1, makes that tick refuse after recording itself.
 - `malformedTick`, a number from 1, makes that tick answer, after recording itself, a `has_next` of 2, which
   `weivel/host.h` calls malformed; with `refuse.tick` naming the same tick, the refusal wins.
+- `eventQueueCapacity`, a whole number from 0 to 4294967295, is answered as the plan's `event_queue_capacity`, how
+  many events each subscription to `weivel.events` holds, 0 meaning 64; absent, the plan answers 0. Given, with a plan
+  whose `size` cannot hold it, `start` refuses as for a service and method the plan cannot hold.
 
 A file that breaks this shape makes `start` refuse, its detail naming the member.
 
@@ -152,12 +156,21 @@ members in order, a number in the shortest form that reads back as the same doub
 - a plugin's further services are offered to it alone, each under its own id, once
   `weivel_standard_description_check` passed its description, whose `answered_by` is never read, as
   `weivel/scope.h` says, and each stays that plugin's own whatever scope is opened after it; a further service under a
-  NULL or empty id, one of the standard's six ids, an id two of them share, an id a loaded library declares or another
+  NULL or empty id, one of the standard's seven ids, an id two of them share, an id a loaded library declares or another
   plugin has registered when the scope opens, one with a NULL definition, one with no description, one whose
   description the check refuses, or a NULL list beside a count above zero makes the scope unofferable, so the plugin is
   offered none of it and is not activated, every offer already made withdrawn, its scope released, and it is told as
   `refused` with a detail, and the plan goes on with the next plugin; a scope whose provider leaves the list empty
   offers the four alone;
+- the program runs one event bus (`weivel/event_bus.h` of the standard), its queues holding the plan's
+  `event_queue_capacity`. A plugin whose manifest declares any event is offered its own `weivel.events`, made for it
+  before its activation and after its scope was offered, and a plugin declaring none is offered none; a scope that
+  answers `weivel.events` among its further services is refused as one answering any of the standard's own ids. An
+  event carries as its publisher the identity of the plugin that published it, which in these runs is its import name,
+  since no vector supplies another. The program delivers on its own thread at four points, each delivery hearing only
+  what was queued when it began: after each plugin's activation ended, before the next plugin's scope is opened and
+  before `started`; after an action, before `finished` is told; before each tick; and, while it serves, whenever the
+  bus wakes it, as it does when a delivery leaves events queued;
 - `started`, once, with every plugin's outcome in the plan's order, each plugin of the plan attempted;
 - in `serve` mode, `tick` at once after `started` answered OK, and then whenever the time it answered comes: the
   program reads its clock again before each tick and waits again while it still reads before `next`, so no tick of a
@@ -216,7 +229,9 @@ ran as a child, or ask the program it runs in process through that interface.
 - `plugins` says what each plugin's entry does, by `name`, in a form every language realises: `activate` is the steps
   its activation runs in order, and `actions` the actions it offers by name. The manifest consumes `weivel.config`,
   `weivel.secrets`, `weivel.paths` and `weivel.log`, so whatever the program offers the plugin under those ids it may
-  get, unless the plugin carries `consumes`, a list of service ids its manifest consumes instead. A plugin's
+  get, and `weivel.events` beside them when the plugin carries `events`, unless the plugin carries `consumes`, a list
+  of service ids its manifest consumes instead. A plugin's `events`, when it carries one, is its manifest's `events`
+  as written, `{ publishes: [<topic>...], subscribes: [<topic>...] }`, either list optional. A plugin's
   `provides`, when it carries one, maps each service id it provides, namespaced by its `name` as the manifest's
   `importName` (`alpha:accounts` for `alpha`), to that service's methods by name, each method written as an action
   below is and taking the action's arguments as an action does. Its manifest provides those ids, and its activation
@@ -240,6 +255,17 @@ ran as a child, or ask the program it runs in process through that interface.
     its `plugin_name` and writes at `info` through `weivel.log` `<id> answered <name>`, or `<id> absent` when the get
     answers nothing; the program binds the definition through the description it checked, as it binds the four, so
     the call reaches the very definition the plugin's scope answered it;
+  - `{ subscribe: <topic>, onHear?: [<step>...] }`, which subscribes through `weivel.events`: each event the
+    subscription hears is written at `info` through `weivel.log` as `heard <plugin> <topic> from <publisher> <payload>
+    dropped <n>`, the payload as compact JSON as the record writes a value, `none` for a payload of kind NONE, and `n`
+    the event's dropped count; then the `onHear` steps run, in order, inside the listener. A refused subscribe writes
+    `refused subscribe <plugin> <topic>` and the activation goes on;
+  - `{ publish: { topic: <topic>, payload?: <value>, times?: <count> } }`, which publishes the payload, any JSON taken
+    as a value tree and of kind NONE when absent, `times` times, once when absent; a refused publish writes
+    `refused publish <plugin> <topic>` once and publishes no more of them, and the activation goes on;
+  - `{ release: <topic> }`, which releases the earliest subscription to that topic the plugin still holds, or writes
+    `refused release <plugin> <topic>` when it holds none. A plugin offered no `weivel.events` throws at any of
+    these three;
   - `{ provide: <capability id> }`, which provides the plugin's `implements` of that id, an implementation offering
     those operations, through its layer, and writes at `info` through `weivel.log` `provided <capability id>` when the
     provide succeeds, or `refused <code> <subject>` when it is refused, and never throws. Only `contract-mismatch` is a
@@ -389,6 +415,35 @@ seconds of its stop request or, without one, of starting, fails the vector. The 
   each given an `echo` under `stub.echo`, and `alpha`'s action, run once both scopes opened, still hears `alpha`;
 - `host/a-scope-leaving-its-list-empty-offers-the-four-alone`: `alpha`'s scope is answered with its list left empty,
   so `alpha` reads its `greeting` through `weivel.config` and finds `stub.echo` absent.
+
+## The `host/events/` vectors
+
+Each runs plugins that declare events in their manifests and subscribe, publish and release at the steps above, so the
+record shows what each listener heard, from whom, with what dropped count, and at which point of the run.
+
+- `host/events/an-event-reaches-a-subscriber-with-its-publisher`: `alpha` subscribes to `beta.said`, `beta` publishes a
+  record on it, and `alpha` hears it from `beta` once `beta`'s activation ended, before `started`;
+- `host/events/an-undeclared-publish-and-subscribe-are-refused-and-the-run-goes-on`: `alpha` publishes on and
+  subscribes to `beta.said`, which its manifest does not declare, and each is refused while its activation goes on;
+- `host/events/a-plugin-declaring-no-events-is-offered-none`: `alpha` consumes `weivel.events` and declares no event,
+  so its get of it answers nothing;
+- `host/events/one-publishers-events-are-heard-in-the-order-published`: `beta` publishes 1, 2 and 3 and `alpha` hears
+  them in that order;
+- `host/events/a-full-queue-drops-its-oldest-and-the-next-event-counts-them`: with a capacity of 2, `beta` publishes 1,
+  then 2 twice, then 3, so the two oldest are dropped: `alpha` hears 2 carrying a dropped count of 2, then 3 carrying
+  none;
+- `host/events/a-released-subscription-hears-nothing-more`: `alpha` subscribes and releases before `beta` publishes,
+  so it hears nothing, and a second release finds no subscription to release;
+- `host/events/a-subscriber-activated-after-the-publish-hears-nothing`: `alpha` publishes before `beta` subscribes, and
+  nothing is replayed to `beta`;
+- `host/events/a-scope-answering-weivel-events-refuses-its-plugin`: `alpha`'s scope answers an `echo` under
+  `weivel.events`, so `alpha` is told as `refused` with a detail while `beta` after it activates;
+- `host/events/an-event-an-action-publishes-is-heard-before-finished`: `alpha`'s action publishes on a topic it
+  subscribes to, and its listener hears it after the action, before `finished` is told;
+- `host/events/an-event-a-listener-publishes-is-heard-on-a-later-delivery`: `alpha`'s listener for `alpha.ping`
+  publishes `alpha.pong`, whose listener publishes `alpha.done`. `ping` is heard after the activation, `pong`,
+  published during that delivery, on the delivery before the first tick, and `done`, published during that one, on the
+  delivery the bus wakes the serving program for, after the tick answered none.
 
 ## The `host/contract/` vectors
 
