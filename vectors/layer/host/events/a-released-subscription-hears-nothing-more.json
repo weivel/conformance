@@ -1,0 +1,82 @@
+{
+  "id": "host/events/a-released-subscription-hears-nothing-more",
+  "op": "host",
+  "covers": "host",
+  "given": {
+    "stubHost": {
+      "mode": "serve",
+      "plugins": [
+        {
+          "name": "alpha",
+          "directory": "alpha",
+          "manifest": "alpha/manifest.json",
+          "scope": true
+        },
+        {
+          "name": "beta",
+          "directory": "beta",
+          "manifest": "beta/manifest.json",
+          "scope": true
+        }
+      ]
+    },
+    "plugins": [
+      {
+        "name": "alpha",
+        "events": {
+          "subscribes": [
+            "beta.said"
+          ]
+        },
+        "activate": [
+          {
+            "subscribe": "beta.said"
+          },
+          {
+            "release": "beta.said"
+          },
+          {
+            "release": "beta.said"
+          }
+        ]
+      },
+      {
+        "name": "beta",
+        "events": {
+          "publishes": [
+            "beta.said"
+          ]
+        },
+        "activate": [
+          {
+            "publish": {
+              "topic": "beta.said",
+              "payload": 1
+            }
+          },
+          {
+            "log": "up"
+          }
+        ]
+      }
+    ],
+    "stopAfter": "tick 1 first"
+  },
+  "then": {
+    "record": {
+      "equals": [
+        "start",
+        "open alpha scoped",
+        "log alpha info \"refused release alpha beta.said\"",
+        "open beta scoped",
+        "log beta info \"up\"",
+        "started 2",
+        "outcome alpha activated no-detail",
+        "outcome beta activated no-detail",
+        "tick 1 first",
+        "stop"
+      ]
+    },
+    "exit": 0
+  }
+}
