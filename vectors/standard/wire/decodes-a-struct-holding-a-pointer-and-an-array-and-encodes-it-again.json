@@ -1,0 +1,15 @@
+{
+  "id": "wire/decodes-a-struct-holding-a-pointer-and-an-array-and-encodes-it-again",
+  "op": "wire",
+  "covers": "wire",
+  "given": {
+    "contract": "probe",
+    "operation": "outline",
+    "part": "inputs",
+    "bytes": "0101010000007201000000010002000000000000000000000000"
+  },
+  "then": {
+    "bytes": "0101010000007201000000010002000000000000000000000000",
+    "refused": false
+  }
+}
