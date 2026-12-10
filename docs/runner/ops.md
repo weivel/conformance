@@ -149,9 +149,10 @@ blocking, and a nested definition called until the answer that carried it is rel
 
 Asks the standard's codec (`weivel/wire.h`) about one contract of its test library `weivel_standard_wire_probe`
 (`test/wire/probe.h` and `test/wire/kinds.h` of the standard): `probe`, which reaches every kind of bytes the wire
-carries, or `takes_definition`, `answers_definition`, `carries_definition` and `carries_description`, which carry a
-definition handed in (and one lent for the call alone), one answered, an answer holding one, and a definition described
-beside its description in either order. `given.contract` names it, and the rest of `given` says which of four
+carries, or `takes_definition`, `answers_definition`, `carries_definition`, `carries_description` and `ninefold`, which carry a
+definition handed in (and one lent for the call alone, and one through a blocking operation), one answered, an answer
+holding one, a definition described beside its description in either order or several in a list, and a definition of
+nine operations, whose offered mask spans two bytes. `given.contract` names it, and the rest of `given` says which of four
 questions is asked. A `given` holding any other key, both `value` and `bytes`, or an `operation` or a `part` with
 neither, asks no question and is answered nothing, so a misspelt key cannot turn a call into a contract question:
 

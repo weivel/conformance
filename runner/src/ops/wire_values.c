@@ -287,7 +287,10 @@ const weivel_standard_description *wire_contract_named(const char *name) {
     if (strcmp(name, "carries_definition") == 0) {
         return wire_carries_definition_description();
     }
-    return strcmp(name, "carries_description") == 0 ? wire_carries_description_description() : NULL;
+    if (strcmp(name, "carries_description") == 0) {
+        return wire_carries_description_description();
+    }
+    return strcmp(name, "ninefold") == 0 ? wire_ninefold_description() : NULL;
 }
 
 static weivel_status answers_ok(void) {
@@ -916,17 +919,19 @@ static weivel_status name_definition(void *context, const weivel_standard_descri
     return WEIVEL_STATUS_OK;
 }
 
-static weivel_status find_definition(void *context, const weivel_standard_description **description, uint32_t whose,
-                                     uint64_t id, const uint8_t *offered, const void **definition) {
+static weivel_status find_definition(void *context, const weivel_standard_description *description, uint32_t whose,
+                                     uint64_t id, const uint8_t *offered, size_t offered_length,
+                                     const weivel_standard_description **recorded, const void **definition) {
     wire_crossings *crossings = context;
     wire_crossing *crossed = crossing_with(crossings, whose, id);
+    (void)offered_length;
     if (crossed == NULL) {
-        crossed = record(crossings, make_definition(crossings->owner, *description, offered), whose, id, *description);
+        crossed = record(crossings, make_definition(crossings->owner, description, offered), whose, id, description);
     }
     if (crossed == NULL) {
         return WEIVEL_STATUS_OUT_OF_MEMORY;
     }
-    *description = crossed->description;
+    *recorded = crossed->description;
     *definition = crossed->pointer;
     return WEIVEL_STATUS_OK;
 }
