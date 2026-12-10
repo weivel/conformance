@@ -61,3 +61,8 @@ weivel_describe(stub-host
     PREFIX stub_host_described_
     EXPORT STUB_HOST_API
     SERVICE stub_host_tally SYMBOL stub_host_tally_description)
+weivel_describe(stub-host
+    HEADERS ${stub_host_standard_headers}/services.h stub_host_relay.h
+    PREFIX stub_host_described_relay_
+    EXPORT STUB_HOST_API
+    SERVICE stub_host_relay SYMBOL stub_host_relay_description)

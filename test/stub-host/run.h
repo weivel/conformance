@@ -114,6 +114,12 @@ typedef struct stub_run {
      * a 0 is the default such a plan already reads.
      */
     int event_queue_capacity_given;
+    /** The plan's `exports`, each text and list the run's own. */
+    weivel_standard_host_export *exports;
+    size_t export_count;
+    /** The plan's `imports`, each text the run's own. */
+    weivel_standard_host_import *imports;
+    size_t import_count;
 } stub_run;
 
 /**

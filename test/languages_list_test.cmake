@@ -31,12 +31,14 @@ set(expected
     "rust source-root src"
     "rust crate-root src/lib.rs"
     "rust test-root tests"
+    "rust layer-exempt host/wire"
     "typescript extension .ts"
     "typescript name package.json"
     "typescript name package-lock.json"
     "typescript pattern tsconfig*.json"
     "typescript source-root src"
-    "typescript test-root test")
+    "typescript test-root test"
+    "typescript layer-exempt host/wire")
 
 file(STRINGS "${LANGUAGES}" lines)
 set(found "")

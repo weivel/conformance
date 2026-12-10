@@ -1,0 +1,107 @@
+{
+  "id": "host/wire/a-dropped-connection-releases-its-handles",
+  "op": "host",
+  "covers": "host",
+  "given": {
+    "exporter": {
+      "stubHost": {
+        "mode": "serve",
+        "libraries": [
+          {
+            "stubHostDeclaration": "library-publishes-the-relay.json"
+          }
+        ],
+        "plugins": [
+          {
+            "name": "alpha",
+            "directory": "alpha",
+            "manifest": "alpha/manifest.json",
+            "scope": true
+          }
+        ],
+        "exports": [
+          {
+            "capabilities": [
+              "stub-host.relay"
+            ],
+            "endpoint": "relay",
+            "secret": "the-kit-secret-of-at-least-thirty-two-bytes"
+          }
+        ]
+      },
+      "plugins": [
+        {
+          "name": "alpha",
+          "relay": "provides"
+        }
+      ],
+      "readyAfter": "tick 1 first"
+    },
+    "stubHost": {
+      "mode": "serve",
+      "libraries": [
+        {
+          "stubHostDeclaration": "library-publishes-the-relay.json"
+        }
+      ],
+      "plugins": [
+        {
+          "name": "beta",
+          "directory": "beta",
+          "manifest": "beta/manifest.json",
+          "scope": true
+        }
+      ],
+      "imports": [
+        {
+          "endpoint": "relay",
+          "secret": "the-kit-secret-of-at-least-thirty-two-bytes"
+        }
+      ]
+    },
+    "plugins": [
+      {
+        "name": "beta",
+        "relay": "consumes",
+        "activate": [
+          {
+            "count": {
+              "from": 1,
+              "to": 4,
+              "read": 1
+            }
+          }
+        ]
+      }
+    ],
+    "stopAfter": "tick 1 first"
+  },
+  "then": {
+    "record": {
+      "equals": [
+        "start",
+        "open beta scoped",
+        "log beta info \"counted 1\"",
+        "started 1",
+        "outcome beta activated no-detail",
+        "tick 1 first",
+        "stop"
+      ]
+    },
+    "exit": 0,
+    "exporter": {
+      "record": {
+        "equals": [
+          "start",
+          "open alpha scoped",
+          "started 1",
+          "outcome alpha activated no-detail",
+          "tick 1 first",
+          "log alpha info \"released run 1 4\"",
+          "stop"
+        ]
+      },
+      "exit": 0
+    }
+  }
+}

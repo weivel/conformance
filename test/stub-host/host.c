@@ -87,6 +87,12 @@ static weivel_status fill_plan(const stub_run *run, weivel_standard_host_plan *p
     if (PLAN_HOLDS(plan->size, event_queue_capacity)) {
         plan->event_queue_capacity = run->event_queue_capacity;
     }
+    if (PLAN_HOLDS(plan->size, import_count)) {
+        plan->exports = run->export_count == 0 ? NULL : run->exports;
+        plan->export_count = run->export_count;
+        plan->imports = run->import_count == 0 ? NULL : run->imports;
+        plan->import_count = run->import_count;
+    }
     return WEIVEL_STATUS_OK;
 }
 
@@ -118,13 +124,14 @@ static void replace_current_run(stub_run *run) {
 }
 
 /**
- * Whether the run names a service, a method or a queue capacity that `plan`, sized by a program compiled before them,
- * cannot hold.
+ * Whether the run names a service, a method, a queue capacity, an export or an import that `plan`, sized by a program
+ * compiled before them, cannot hold.
  */
 static int is_too_old_for(const stub_run *run, const weivel_standard_host_plan *plan) {
     return (run->action_service != NULL && !PLAN_HOLDS(plan->size, action_service)) ||
            (run->action_method != NULL && !PLAN_HOLDS(plan->size, action_method)) ||
-           (run->event_queue_capacity_given && !PLAN_HOLDS(plan->size, event_queue_capacity));
+           (run->event_queue_capacity_given && !PLAN_HOLDS(plan->size, event_queue_capacity)) ||
+           ((run->export_count != 0 || run->import_count != 0) && !PLAN_HOLDS(plan->size, import_count));
 }
 
 static weivel_status start_run(const char *const *arguments, size_t argument_count, weivel_standard_host_plan *plan,
@@ -151,7 +158,7 @@ static weivel_status start_run(const char *const *arguments, size_t argument_cou
     }
     if (is_too_old_for(run, plan)) {
         return stub_refuse(refusal, "the program is too old for this run: its plan cannot hold the action's service "
-                           "and method or the event queue's capacity",
+                           "and method, the event queue's capacity, or the exports and imports",
                            "run a program built against a standard whose plan carries them");
     }
     return fill_plan(run, plan);
@@ -363,6 +370,12 @@ static void host_release_plan(void *context, weivel_standard_host_plan *plan) {
     }
     if (PLAN_HOLDS(plan->size, event_queue_capacity)) {
         plan->event_queue_capacity = 0;
+    }
+    if (PLAN_HOLDS(plan->size, import_count)) {
+        plan->exports = NULL;
+        plan->export_count = 0;
+        plan->imports = NULL;
+        plan->import_count = 0;
     }
 }
 
