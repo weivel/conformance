@@ -24,10 +24,13 @@ payload, then 100 timed. It prints `round-trip-64-median`, `round-trip-64-p99` a
 nanoseconds, one `key value` line each, after the counts and the platform. `gate <budget-file>` exits 1 when any of
 the three is over its budget, and 2 when the budget is missing, malformed or holds no line for one of the three on
 this platform, or when nothing was measured, the server included: a server that does not end cleanly once the
-connection closes fails the run.
+connection closes fails the run. A read has no deadline of its own, so a watchdog interrupts the connection once the
+round trips have taken 60 seconds, about fifty times a run on the slowest system measured, and a hung server ends the
+run with 2 rather than hanging a gate that runs as a bare CI step.
 
 `benchmarks/cross-process.txt` holds the budgets, a line `<measure> <platform> <nanoseconds>` each, the measure one
-of the three above and the platform `linux`, `windows` or `macos`, each pair once. It is empty, so nothing gates yet:
+of the three above and the platform `linux`, `windows` or `macos`, each pair once, the fields one space apart and
+the number a plain decimal of at least 1 (no sign, exponent or hex), a CRLF line end read as a line end. It is empty, so nothing gates yet:
 the budgets are set as the core's control call's were, from CI's own Release measurements, at 2.5 times the slowest
 runner's highest median, and the p99 likewise from its highest p99, and not from the S-102 spike's figures on a
 workstation. The measure test, `cross_process_measure_prints_the_statistics`, runs in every build, so CI exercises
