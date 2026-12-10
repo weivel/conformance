@@ -1,0 +1,15 @@
+{
+  "id": "wire/refuses-a-received-description-missing-a-required-name",
+  "op": "wire",
+  "covers": "wire",
+  "given": {
+    "contract": "carries_description",
+    "operation": "offer",
+    "part": "answers",
+    "bytes": "0100000000000000010100000000000000000000000100000000000000000000000000000000000000000000000000"
+  },
+  "then": {
+    "refused": true,
+    "path": "answer.served_description"
+  }
+}
