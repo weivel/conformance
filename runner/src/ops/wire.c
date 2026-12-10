@@ -149,8 +149,7 @@ static int answer_encode(arena *owner, const weivel_standard_description *descri
     if (!wire_call_prepare(owner, description, operation, &sent)) {
         return 0;
     }
-    wire_call_build(owner, description, &sent, part, value);
-    if (owner->failed) {
+    if (!wire_call_build(owner, description, &sent, part, value)) {
         return 0;
     }
     status = encode_part(owner, contract, operation, part, &sent, &hex, &refused_at);
@@ -163,6 +162,34 @@ static int answer_encode(arena *owner, const weivel_standard_description *descri
         return 0;
     }
     answer_encoded(answer, hex, again);
+    return 1;
+}
+
+/** Answers what an accepted decode wrote by encoding it again: `bytes`, null when that encode refuses it. */
+static int answer_arrived(arena *owner, const weivel_standard_description *description,
+                          const weivel_standard_wire_contract *contract, size_t operation,
+                          weivel_standard_wire_part part, const wire_call *arrived, void **storages,
+                          answer_writer *answer) {
+    char *again = NULL;
+    char *refused_at = NULL;
+    weivel_status status = encode_part(owner, contract, operation, part, arrived, &again, &refused_at);
+    wire_call_release_arrived(description, arrived, storages);
+    free(refused_at);
+    if (status == WEIVEL_STATUS_OUT_OF_MEMORY) {
+        return 0;
+    }
+    answer_begin_object(answer);
+    answer_key(answer, "bytes");
+    if (again == NULL) {
+        answer_null(answer);
+    } else {
+        answer_string(answer, again);
+    }
+    answer_key(answer, "refused");
+    answer_bool(answer, 0);
+    answer_key(answer, "path");
+    answer_null(answer);
+    answer_end_object(answer);
     return 1;
 }
 
@@ -183,8 +210,7 @@ static int answer_decode(arena *owner, const weivel_standard_description *descri
     status = weivel_standard_wire_decode(contract, operation, part, bytes, length, arrived.arguments,
                                          &WIRE_HANDLES_AS_ADDRESSES, NULL, storages, &refusal);
     if (status == WEIVEL_STATUS_OK) {
-        wire_call_release_arrived(description, &arrived, storages);
-        answer_refusal(answer, 0, NULL);
+        answered = answer_arrived(owner, description, contract, operation, part, &arrived, storages, answer);
     } else if (status == WEIVEL_STATUS_MALFORMED && refusal.path != NULL) {
         answer_refusal(answer, 1, refusal.path);
     } else {
@@ -198,13 +224,13 @@ static int answer_call(arena *owner, const weivel_standard_description *descript
                        const weivel_standard_wire_contract *contract, const weivel_json_value *given,
                        answer_writer *answer) {
     size_t operation = wire_operation_named(description, text_given(given, "operation"));
+    const weivel_json_value *value = weivel_json_object_get(given, "value");
     weivel_standard_wire_part part;
     if (operation == SIZE_MAX || !part_named(text_given(given, "part"), &part)) {
         return 0;
     }
-    if (weivel_json_object_get(given, "value") != NULL) {
-        return answer_encode(owner, description, contract, operation, part, weivel_json_object_get(given, "value"),
-                             answer);
+    if (value != NULL) {
+        return answer_encode(owner, description, contract, operation, part, value, answer);
     }
     return answer_decode(owner, description, contract, operation, part, text_given(given, "bytes"), answer);
 }
@@ -222,8 +248,41 @@ static int answer_contract(const weivel_standard_description *description, answe
     return answered;
 }
 
-static int is_call(const weivel_json_value *given) {
-    return weivel_json_object_get(given, "value") != NULL || weivel_json_object_get(given, "bytes") != NULL;
+typedef enum { WIRE_ENCODE, WIRE_DECODE, WIRE_CONTRACT } wire_question;
+
+/** The keys a `given` may hold for its question; any other key, or `value` beside `bytes`, makes it no question. */
+static int holds_only(const weivel_json_value *given, wire_question question) {
+    static const char *const KEYS[] = {"contract", "operation", "part", "value", "bytes"};
+    size_t key;
+    for (key = 0; key < weivel_json_object_size(given); key++) {
+        const char *name = weivel_json_object_key_at(given, key);
+        int allowed = strcmp(name, KEYS[0]) == 0;
+        allowed = allowed || (question != WIRE_CONTRACT && (strcmp(name, KEYS[1]) == 0 || strcmp(name, KEYS[2]) == 0));
+        allowed = allowed || (question == WIRE_ENCODE && strcmp(name, KEYS[3]) == 0);
+        allowed = allowed || (question == WIRE_DECODE && strcmp(name, KEYS[4]) == 0);
+        if (!allowed) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+/**
+ * The question `given` asks: an encode with `value`, a decode with `bytes`, and a contract question with the contract
+ * alone, so a call naming an operation and a part but neither of the two is no question at all.
+ */
+static int question_of(const weivel_json_value *given, wire_question *question) {
+    int names_call = weivel_json_object_get(given, "operation") != NULL || weivel_json_object_get(given, "part") != NULL;
+    if (weivel_json_object_get(given, "value") != NULL) {
+        *question = WIRE_ENCODE;
+    } else if (weivel_json_object_get(given, "bytes") != NULL) {
+        *question = WIRE_DECODE;
+    } else if (!names_call) {
+        *question = WIRE_CONTRACT;
+    } else {
+        return 0;
+    }
+    return weivel_json_kind_of(given) == WEIVEL_JSON_OBJECT && holds_only(given, *question);
 }
 
 int adapter_wire(const weivel_json_value *given, answer_writer *answer) {
@@ -231,10 +290,11 @@ int adapter_wire(const weivel_json_value *given, answer_writer *answer) {
     weivel_standard_wire_contract *contract = NULL;
     arena owner;
     int answered;
-    if (description == NULL) {
+    wire_question question;
+    if (description == NULL || !question_of(given, &question)) {
         return 0;
     }
-    if (!is_call(given)) {
+    if (question == WIRE_CONTRACT) {
         return answer_contract(description, answer);
     }
     if (weivel_standard_wire_contract_make(description, &contract, NULL) != WEIVEL_STATUS_OK) {

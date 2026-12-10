@@ -534,7 +534,62 @@ static void answers_bytes_a_decode_reads_as_not_refused(void) {
     weivel_json_value *answer = answer_of(adapter_wire, "{" WIRE_SCALARS "\"bytes\":\"" WIRE_SCALAR_BYTES "\"}");
     CHECK(flag_at(answer, "refused") == 0);
     CHECK(is_null_at(answer, "path"));
+    check_text(text_at(answer, "bytes"), WIRE_SCALAR_BYTES, "decoded scalars encoded again");
     weivel_json_free(answer);
+}
+
+static void reads_whitespace_between_bytes_and_never_inside_one(void) {
+    weivel_json_value *answer =
+        answer_of(adapter_wire, "{" WIRE_SCALARS "\"bytes\":\"01 000000 ffffffffffffffff 0000000000000080 "
+                                "000000000000e03f 0300000000000000\"}");
+    check_text(text_at(answer, "bytes"), WIRE_SCALAR_BYTES, "spaced scalars");
+    weivel_json_free(answer);
+    CHECK(answers_nothing(adapter_wire, "{" WIRE_SCALARS "\"bytes\":\"0 1000000ffffffffffffffff0000000000000080"
+                                        "000000000000e03f0300000000000000\"}"));
+}
+
+#define WIRE_SCALAR_VALUE(member) "{" WIRE_SCALARS "\"value\":{" member "}}"
+
+static void refuses_a_float_given_by_bits_that_are_not_a_string(void) {
+    CHECK(answers_nothing(adapter_wire, WIRE_SCALAR_VALUE("\"ratio\":{\"bits\":1}")));
+    CHECK(answers_nothing(adapter_wire, WIRE_SCALAR_VALUE("\"ratio\":{\"bits\":\"3fe\"}")));
+    CHECK(answers_nothing(adapter_wire, WIRE_SCALAR_VALUE("\"ratio\":{\"bits\":\"3fe0000000000000\",\"x\":1}")));
+}
+
+static void refuses_an_answer_the_operation_does_not_prepare(void) {
+    CHECK(answers_nothing(adapter_wire, "{\"contract\":\"probe\",\"operation\":\"release_tree\","
+                                        "\"part\":\"answers\",\"value\":{\"tree\":{\"root\":1}}}"));
+    CHECK(answers_nothing(adapter_wire, "{\"contract\":\"probe\",\"operation\":\"release_cursor\","
+                                        "\"part\":\"answers\",\"value\":{\"cursor\":1}}"));
+}
+
+static void refuses_a_given_that_asks_no_one_question(void) {
+    CHECK(answers_nothing(adapter_wire, "{" WIRE_SCALARS "\"value\":{},\"bytes\":\"\"}"));
+    CHECK(answers_nothing(adapter_wire, "{" WIRE_SCALARS "\"valeu\":{\"flags\":1}}"));
+    CHECK(answers_nothing(adapter_wire, "{\"contract\":\"probe\",\"operation\":\"scalars\"}"));
+    CHECK(answers_nothing(adapter_wire, "{\"contract\":\"probe\",\"extra\":1}"));
+    CHECK(answers_nothing(adapter_wire, "{" WIRE_SCALARS "\"bytes\":\"\",\"extra\":1}"));
+}
+
+static void refuses_a_value_it_cannot_read_exactly(void) {
+    CHECK(answers_nothing(adapter_wire, WIRE_SCALAR_VALUE("\"flags\":\"abc\"")));
+    CHECK(answers_nothing(adapter_wire, WIRE_SCALAR_VALUE("\"big\":\"12x\"")));
+    CHECK(answers_nothing(adapter_wire, WIRE_SCALAR_VALUE("\"big\":18446744073709551615")));
+    CHECK(answers_nothing(adapter_wire, WIRE_SCALAR_VALUE("\"big\":\"18446744073709551616\"")));
+    CHECK(answers_nothing(adapter_wire, WIRE_SCALAR_VALUE("\"delta\":\"-9223372036854775809\"")));
+    CHECK(answers_nothing(adapter_wire, WIRE_SCALAR_VALUE("\"flags\":1.5")));
+    CHECK(answers_nothing(adapter_wire, WIRE_SCALAR_VALUE("\"flags\":4294967296")));
+    CHECK(answers_nothing(adapter_wire, WIRE_SCALAR_VALUE("\"flags\":-1")));
+    CHECK(answers_nothing(adapter_wire, WIRE_SCALAR_VALUE("\"flags\":true")));
+    CHECK(answers_nothing(adapter_wire, WIRE_SCALAR_VALUE("\"nope\":1")));
+    CHECK(answers_nothing(adapter_wire, WIRE_SCALAR_VALUE("\"inverted\":1")));
+    CHECK(answers_nothing(adapter_wire, "{" WIRE_SCALARS "\"value\":[]}"));
+    CHECK(answers_nothing(adapter_wire, "{\"contract\":\"probe\",\"operation\":\"find\",\"part\":\"inputs\","
+                                        "\"value\":{\"key\":5}}"));
+    CHECK(answers_nothing(adapter_wire, "{\"contract\":\"probe\",\"operation\":\"find\",\"part\":\"inputs\","
+                                        "\"value\":{\"keys\":[],\"key_count\":0}}"));
+    CHECK(answers_nothing(adapter_wire, "{\"contract\":\"probe\",\"operation\":\"step\",\"part\":\"inputs\","
+                                        "\"value\":{\"points\":[{\"label\":\"p\",\"z\":1}]}}"));
 }
 
 static void answers_the_encoding_a_decode_reads_back(void) {
@@ -597,5 +652,10 @@ int main(void) {
     answers_bytes_a_decode_reads_as_not_refused();
     answers_the_encoding_a_decode_reads_back();
     answers_nothing_for_a_wire_question_it_cannot_read();
+    reads_whitespace_between_bytes_and_never_inside_one();
+    refuses_a_float_given_by_bits_that_are_not_a_string();
+    refuses_an_answer_the_operation_does_not_prepare();
+    refuses_a_given_that_asks_no_one_question();
+    refuses_a_value_it_cannot_read_exactly();
     return check_summary("adapters_test");
 }

@@ -11,6 +11,8 @@ typedef struct {
     const char *type;
 } built_kind;
 
+#define F64_BITS_DIGITS 16
+
 static void *take(arena *owner, size_t size) {
     return arena_take(owner, 1, size == 0 ? 1 : size);
 }
@@ -57,7 +59,7 @@ int wire_bytes_of_hex(arena *owner, const char *hex, uint8_t **bytes, size_t *le
     *length = 0;
     for (; taken != NULL && *hex != '\0'; hex++) {
         int digit = hex_digit(*hex);
-        if (digit < 0 && !is_space(*hex)) {
+        if (digit < 0 && (!is_space(*hex) || high >= 0)) {
             return 0;
         }
         if (digit < 0) {
@@ -85,105 +87,161 @@ char *wire_hex_of(arena *owner, const uint8_t *bytes, size_t length) {
     return hex;
 }
 
-static uint64_t unsigned_of(const weivel_json_value *json) {
+/** Decimal digits alone, at most `limit`; 0 for anything else, an empty text or an overflow. */
+static int digits_within(const char *text, uint64_t limit, uint64_t *number) {
+    uint64_t read = 0;
+    if (*text == '\0') {
+        return 0;
+    }
+    for (; *text != '\0'; text++) {
+        uint64_t digit = (uint64_t)(*text - '0');
+        if (*text < '0' || *text > '9' || read > (limit - digit) / 10) {
+            return 0;
+        }
+        read = read * 10 + digit;
+    }
+    *number = read;
+    return 1;
+}
+
+/** A whole number from a JSON integer or a decimal string, from 0 to `limit`. */
+static int read_unsigned(const weivel_json_value *json, uint64_t limit, uint64_t *number) {
     int64_t whole = 0;
     if (weivel_json_kind_of(json) == WEIVEL_JSON_STRING) {
-        return (uint64_t)strtoull(weivel_json_as_string(json), NULL, 10);
+        return digits_within(weivel_json_as_string(json), limit, number);
     }
-    weivel_json_as_int64(json, &whole);
-    return (uint64_t)whole;
+    if (!weivel_json_as_int64(json, &whole) || whole < 0 || (uint64_t)whole > limit) {
+        return 0;
+    }
+    *number = (uint64_t)whole;
+    return 1;
 }
 
-static int64_t signed_of(const weivel_json_value *json) {
-    int64_t whole = 0;
-    if (weivel_json_kind_of(json) == WEIVEL_JSON_STRING) {
-        return (int64_t)strtoll(weivel_json_as_string(json), NULL, 10);
-    }
-    weivel_json_as_int64(json, &whole);
-    return whole;
-}
-
-static double double_of(const weivel_json_value *json) {
-    const weivel_json_value *bits = weivel_json_object_get(json, "bits");
-    double number = 0;
-    if (bits != NULL) {
-        uint64_t raw = (uint64_t)strtoull(weivel_json_as_string(bits), NULL, 16);
-        memcpy(&number, &raw, sizeof number);
-        return number;
-    }
-    weivel_json_as_double(json, &number);
-    return number;
-}
-
-static const char *text_of(arena *owner, const weivel_json_value *json) {
+static int read_signed(const weivel_json_value *json, int64_t *number) {
     const char *text = weivel_json_as_string(json);
+    uint64_t magnitude = 0;
+    if (weivel_json_kind_of(json) != WEIVEL_JSON_STRING) {
+        return weivel_json_as_int64(json, number);
+    }
+    if (*text == '-') {
+        if (!digits_within(text + 1, (uint64_t)INT64_MAX + 1, &magnitude)) {
+            return 0;
+        }
+        *number = magnitude == (uint64_t)INT64_MAX + 1 ? INT64_MIN : -(int64_t)magnitude;
+        return 1;
+    }
+    if (!digits_within(text, (uint64_t)INT64_MAX, &magnitude)) {
+        return 0;
+    }
+    *number = (int64_t)magnitude;
+    return 1;
+}
+
+/** `{"bits": "<16 lowercase hex digits>"}`, the object holding nothing else. */
+static int read_double_bits(const weivel_json_value *json, double *number) {
+    const char *bits = weivel_json_as_string(weivel_json_object_get(json, "bits"));
+    uint64_t raw = 0;
+    size_t at;
+    if (weivel_json_object_size(json) != 1 || bits == NULL || strlen(bits) != F64_BITS_DIGITS) {
+        return 0;
+    }
+    for (at = 0; at < F64_BITS_DIGITS; at++) {
+        if (hex_digit(bits[at]) < 0) {
+            return 0;
+        }
+        raw = raw * 16 + (uint64_t)hex_digit(bits[at]);
+    }
+    memcpy(number, &raw, sizeof *number);
+    return 1;
+}
+
+static int read_double(const weivel_json_value *json, double *number) {
+    if (weivel_json_kind_of(json) == WEIVEL_JSON_OBJECT) {
+        return read_double_bits(json, number);
+    }
+    return weivel_json_as_double(json, number);
+}
+
+/** A TEXT: a string, copied, or null. */
+static int read_text(arena *owner, const weivel_json_value *json, const char **text) {
     size_t length = weivel_json_string_length(json);
     char *copy;
-    if (text == NULL) {
-        return NULL;
+    *text = NULL;
+    if (weivel_json_kind_of(json) == WEIVEL_JSON_NULL) {
+        return 1;
     }
-    copy = take(owner, length + 1);
-    if (copy != NULL) {
-        memcpy(copy, text, length);
+    if (weivel_json_kind_of(json) != WEIVEL_JSON_STRING || (copy = take(owner, length + 1)) == NULL) {
+        return 0;
     }
-    return copy;
+    memcpy(copy, weivel_json_as_string(json), length);
+    *text = copy;
+    return 1;
 }
 
-static void build_value(arena *owner, const weivel_json_value *json, weivel_standard_value *value);
+static int build_value(arena *owner, const weivel_json_value *json, weivel_standard_value *value);
 
-static void build_list(arena *owner, const weivel_json_value *json, weivel_standard_value *value) {
+static int build_list(arena *owner, const weivel_json_value *json, weivel_standard_value *value) {
     size_t count = weivel_json_array_length(json);
     weivel_standard_value *items = take(owner, count * sizeof *items);
     size_t at;
-    for (at = 0; items != NULL && at < count; at++) {
-        build_value(owner, weivel_json_array_at(json, at), &items[at]);
+    if (items == NULL) {
+        return 0;
+    }
+    for (at = 0; at < count; at++) {
+        if (!build_value(owner, weivel_json_array_at(json, at), &items[at])) {
+            return 0;
+        }
     }
     value->kind = WEIVEL_STANDARD_VALUE_LIST;
     value->items = count == 0 ? NULL : items;
     value->count = count;
+    return 1;
 }
 
-static void build_record(arena *owner, const weivel_json_value *json, weivel_standard_value *value) {
+static int build_record(arena *owner, const weivel_json_value *json, weivel_standard_value *value) {
     size_t count = weivel_json_object_size(json);
     weivel_standard_entry *entries = take(owner, count * sizeof *entries);
     size_t at;
-    for (at = 0; entries != NULL && at < count; at++) {
+    if (entries == NULL) {
+        return 0;
+    }
+    for (at = 0; at < count; at++) {
         entries[at].key = weivel_json_object_key_at(json, at);
         entries[at].key_length = strlen(entries[at].key);
-        build_value(owner, weivel_json_object_value_at(json, at), &entries[at].value);
+        if (!build_value(owner, weivel_json_object_value_at(json, at), &entries[at].value)) {
+            return 0;
+        }
     }
     value->kind = WEIVEL_STANDARD_VALUE_RECORD;
     value->entries = count == 0 ? NULL : entries;
     value->count = count;
+    return 1;
 }
 
-static void build_value(arena *owner, const weivel_json_value *json, weivel_standard_value *value) {
+/** A VALUE as the JSON it is; an absent one is NONE. */
+static int build_value(arena *owner, const weivel_json_value *json, weivel_standard_value *value) {
     int boolean = 0;
     memset(value, 0, sizeof *value);
     switch (weivel_json_kind_of(json)) {
     case WEIVEL_JSON_NULL:
         value->kind = json == NULL ? WEIVEL_STANDARD_VALUE_NONE : WEIVEL_STANDARD_VALUE_NULL;
-        return;
+        return 1;
     case WEIVEL_JSON_BOOL:
         weivel_json_as_bool(json, &boolean);
         value->kind = WEIVEL_STANDARD_VALUE_BOOLEAN;
         value->boolean = (uint32_t)boolean;
-        return;
+        return 1;
     case WEIVEL_JSON_NUMBER:
         value->kind = WEIVEL_STANDARD_VALUE_NUMBER;
-        weivel_json_as_double(json, &value->number);
-        return;
+        return weivel_json_as_double(json, &value->number);
     case WEIVEL_JSON_STRING:
         value->kind = WEIVEL_STANDARD_VALUE_TEXT;
-        value->text = text_of(owner, json);
         value->length = weivel_json_string_length(json);
-        return;
+        return read_text(owner, json, &value->text);
     case WEIVEL_JSON_ARRAY:
-        build_list(owner, json, value);
-        return;
+        return build_list(owner, json, value);
     default:
-        build_record(owner, json, value);
-        return;
+        return build_record(owner, json, value);
     }
 }
 
@@ -204,120 +262,188 @@ static size_t element_size(const weivel_standard_description *description, const
     }
 }
 
-static void build_struct(arena *owner, const weivel_standard_description *description,
-                         const weivel_standard_described_type *type, const weivel_json_value *json, unsigned char *at);
+static int build_struct(arena *owner, const weivel_standard_description *description,
+                        const weivel_standard_described_type *type, const weivel_json_value *json, unsigned char *at);
 
-static void build_scalar(uint32_t kind, const weivel_json_value *json, void *at) {
-    uint32_t u32 = (uint32_t)unsigned_of(json);
-    uint64_t u64 = unsigned_of(json);
-    int64_t i64 = signed_of(json);
-    double f64 = double_of(json);
-    size_t size = (size_t)unsigned_of(json);
+/** An integer kind within its width, or an F64; anything else is refused. */
+static int build_scalar(uint32_t kind, const weivel_json_value *json, void *at) {
+    uint64_t whole = 0;
+    int64_t signed_whole = 0;
+    double number = 0;
+    uint32_t narrow;
+    size_t size;
     switch (kind) {
     case WEIVEL_STANDARD_DESCRIBED_U32:
-        memcpy(at, &u32, sizeof u32);
-        return;
+        if (!read_unsigned(json, UINT32_MAX, &whole)) {
+            return 0;
+        }
+        narrow = (uint32_t)whole;
+        memcpy(at, &narrow, sizeof narrow);
+        return 1;
     case WEIVEL_STANDARD_DESCRIBED_U64:
-        memcpy(at, &u64, sizeof u64);
-        return;
+        if (!read_unsigned(json, UINT64_MAX, &whole)) {
+            return 0;
+        }
+        memcpy(at, &whole, sizeof whole);
+        return 1;
     case WEIVEL_STANDARD_DESCRIBED_I64:
-        memcpy(at, &i64, sizeof i64);
-        return;
+        if (!read_signed(json, &signed_whole)) {
+            return 0;
+        }
+        memcpy(at, &signed_whole, sizeof signed_whole);
+        return 1;
     case WEIVEL_STANDARD_DESCRIBED_F64:
-        memcpy(at, &f64, sizeof f64);
-        return;
-    default:
+        if (!read_double(json, &number)) {
+            return 0;
+        }
+        memcpy(at, &number, sizeof number);
+        return 1;
+    case WEIVEL_STANDARD_DESCRIBED_SIZE:
+        if (!read_unsigned(json, (uint64_t)SIZE_MAX, &whole)) {
+            return 0;
+        }
+        size = (size_t)whole;
         memcpy(at, &size, sizeof size);
-        return;
+        return 1;
+    default:
+        return 0;
     }
 }
 
-static void build_element(arena *owner, const weivel_standard_description *description, const built_kind *kind,
-                          const weivel_json_value *json, unsigned char *at) {
+static int build_element(arena *owner, const weivel_standard_description *description, const built_kind *kind,
+                         const weivel_json_value *json, unsigned char *at) {
     if (kind->element == WEIVEL_STANDARD_DESCRIBED_STRUCT) {
-        build_struct(owner, description, type_named(description, kind->type), json, at);
-    } else if (kind->element == WEIVEL_STANDARD_DESCRIBED_VALUE) {
-        build_value(owner, json, (weivel_standard_value *)at);
-    } else {
-        build_scalar(kind->element, json, at);
+        return build_struct(owner, description, type_named(description, kind->type), json, at);
     }
+    if (kind->element == WEIVEL_STANDARD_DESCRIBED_VALUE) {
+        return build_value(owner, json, (weivel_standard_value *)at);
+    }
+    return build_scalar(kind->element, json, at);
 }
 
-static const void *build_texts(arena *owner, const weivel_json_value *json, size_t count) {
+/** A list or null, the JSON kind every counted kind takes. */
+static int is_list_or_null(const weivel_json_value *json) {
+    weivel_json_kind kind = weivel_json_kind_of(json);
+    return kind == WEIVEL_JSON_ARRAY || kind == WEIVEL_JSON_NULL;
+}
+
+static int build_texts(arena *owner, const weivel_json_value *json, size_t count, const void **pointer) {
     const char **texts = take(owner, count * sizeof *texts);
     size_t index;
-    for (index = 0; texts != NULL && index < count; index++) {
-        texts[index] = text_of(owner, weivel_json_array_at(json, index));
+    if (texts == NULL || !is_list_or_null(json)) {
+        return 0;
     }
-    return count == 0 ? NULL : texts;
+    for (index = 0; index < count; index++) {
+        if (!read_text(owner, weivel_json_array_at(json, index), &texts[index])) {
+            return 0;
+        }
+    }
+    *pointer = count == 0 ? NULL : texts;
+    return 1;
 }
 
-static const void *build_array(arena *owner, const weivel_standard_description *description, const built_kind *kind,
-                               const weivel_json_value *json, size_t count) {
+static int build_array(arena *owner, const weivel_standard_description *description, const built_kind *kind,
+                       const weivel_json_value *json, size_t count, const void **pointer) {
     size_t stride = element_size(description, kind);
     unsigned char *items = take(owner, count * stride);
     size_t index;
-    for (index = 0; items != NULL && index < count; index++) {
-        build_element(owner, description, kind, weivel_json_array_at(json, index), items + index * stride);
+    if (items == NULL || stride == 0 || !is_list_or_null(json)) {
+        return 0;
     }
-    return count == 0 ? NULL : items;
+    for (index = 0; index < count; index++) {
+        if (!build_element(owner, description, kind, weivel_json_array_at(json, index), items + index * stride)) {
+            return 0;
+        }
+    }
+    *pointer = count == 0 ? NULL : items;
+    return 1;
 }
 
-static const void *build_pointed(arena *owner, const weivel_standard_description *description, const built_kind *kind,
-                                 const weivel_json_value *json) {
+static int build_bytes(arena *owner, const weivel_json_value *json, size_t *count, const void **pointer) {
+    uint8_t *bytes = NULL;
+    if (weivel_json_kind_of(json) == WEIVEL_JSON_NULL) {
+        return 1;
+    }
+    if (weivel_json_kind_of(json) != WEIVEL_JSON_STRING ||
+        !wire_bytes_of_hex(owner, weivel_json_as_string(json), &bytes, count)) {
+        return 0;
+    }
+    *pointer = bytes;
+    return 1;
+}
+
+static int build_pointed(arena *owner, const weivel_standard_description *description, const built_kind *kind,
+                         const weivel_json_value *json, const void **pointer) {
     built_kind element = {kind->element, kind->element, kind->type};
+    size_t size = element_size(description, &element);
     void *pointed;
     if (weivel_json_kind_of(json) == WEIVEL_JSON_NULL) {
-        return NULL;
+        return 1;
     }
-    pointed = take(owner, element_size(description, &element));
-    if (pointed != NULL) {
-        build_element(owner, description, &element, json, pointed);
+    pointed = take(owner, size);
+    *pointer = pointed;
+    return pointed != NULL && size != 0 && build_element(owner, description, &element, json, pointed);
+}
+
+static int build_handle(const weivel_json_value *json, const void **pointer) {
+    uint64_t id = 0;
+    if (weivel_json_kind_of(json) == WEIVEL_JSON_NULL) {
+        return 1;
     }
-    return pointed;
+    if (!read_unsigned(json, (uint64_t)UINTPTR_MAX, &id)) {
+        return 0;
+    }
+    *pointer = (const void *)(uintptr_t)id;
+    return 1;
+}
+
+/** Builds the pointer a kind held by address is, counting what it points at into `*count`. */
+static int build_pointer_slot(arena *owner, const weivel_standard_description *description, const built_kind *kind,
+                              const weivel_json_value *json, size_t *count, const void **pointer) {
+    switch (kind->kind) {
+    case WEIVEL_STANDARD_DESCRIBED_TEXT:
+        return read_text(owner, json, (const char **)pointer);
+    case WEIVEL_STANDARD_DESCRIBED_TEXTS:
+        return build_texts(owner, json, *count, pointer);
+    case WEIVEL_STANDARD_DESCRIBED_BYTES:
+        return build_bytes(owner, json, count, pointer);
+    case WEIVEL_STANDARD_DESCRIBED_ARRAY:
+        return build_array(owner, description, kind, json, *count, pointer);
+    case WEIVEL_STANDARD_DESCRIBED_POINTER:
+        return build_pointed(owner, description, kind, json, pointer);
+    case WEIVEL_STANDARD_DESCRIBED_HANDLE:
+        return build_handle(json, pointer);
+    default:
+        return 0;
+    }
+}
+
+static int is_held_by_address(uint32_t kind) {
+    return kind == WEIVEL_STANDARD_DESCRIBED_TEXT || kind == WEIVEL_STANDARD_DESCRIBED_TEXTS ||
+           kind == WEIVEL_STANDARD_DESCRIBED_BYTES || kind == WEIVEL_STANDARD_DESCRIBED_ARRAY ||
+           kind == WEIVEL_STANDARD_DESCRIBED_POINTER || kind == WEIVEL_STANDARD_DESCRIBED_HANDLE;
 }
 
 /** Builds one member or input at `at`, as C holds it; a counted kind answers its count. */
-static size_t build_slot(arena *owner, const weivel_standard_description *description, const built_kind *kind,
-                         const weivel_json_value *json, void *at) {
-    size_t count = weivel_json_kind_of(json) == WEIVEL_JSON_ARRAY ? weivel_json_array_length(json) : 0;
-    uint8_t *bytes = NULL;
+static int build_slot(arena *owner, const weivel_standard_description *description, const built_kind *kind,
+                      const weivel_json_value *json, void *at, size_t *count) {
     const void *pointer = NULL;
-    switch (kind->kind) {
-    case WEIVEL_STANDARD_DESCRIBED_TEXT:
-        pointer = text_of(owner, json);
-        break;
-    case WEIVEL_STANDARD_DESCRIBED_TEXTS:
-        pointer = build_texts(owner, json, count);
-        break;
-    case WEIVEL_STANDARD_DESCRIBED_BYTES:
-        if (!wire_bytes_of_hex(owner, weivel_json_as_string(json) == NULL ? "" : weivel_json_as_string(json), &bytes,
-                               &count)) {
-            owner->failed = 1;
-        }
-        pointer = bytes;
-        break;
-    case WEIVEL_STANDARD_DESCRIBED_ARRAY:
-        pointer = build_array(owner, description, kind, json, count);
-        break;
-    case WEIVEL_STANDARD_DESCRIBED_POINTER:
-        pointer = build_pointed(owner, description, kind, json);
-        break;
-    case WEIVEL_STANDARD_DESCRIBED_STRUCT:
-        build_struct(owner, description, type_named(description, kind->type), json, at);
-        return 0;
-    case WEIVEL_STANDARD_DESCRIBED_VALUE:
-        build_value(owner, json, at);
-        return 0;
-    case WEIVEL_STANDARD_DESCRIBED_HANDLE:
-        pointer = (const void *)(uintptr_t)unsigned_of(json);
-        break;
-    default:
-        build_scalar(kind->kind, json, at);
+    *count = weivel_json_kind_of(json) == WEIVEL_JSON_ARRAY ? weivel_json_array_length(json) : 0;
+    if (kind->kind == WEIVEL_STANDARD_DESCRIBED_STRUCT) {
+        return weivel_json_kind_of(json) == WEIVEL_JSON_OBJECT &&
+               build_struct(owner, description, type_named(description, kind->type), json, at);
+    }
+    if (kind->kind == WEIVEL_STANDARD_DESCRIBED_VALUE) {
+        return build_value(owner, json, at);
+    }
+    if (!is_held_by_address(kind->kind)) {
+        return build_scalar(kind->kind, json, at);
+    }
+    if (!build_pointer_slot(owner, description, kind, json, count, &pointer)) {
         return 0;
     }
     memcpy(at, &pointer, sizeof pointer);
-    return count;
+    return 1;
 }
 
 static void write_count(const weivel_standard_described_type *type, const char *counter, unsigned char *at,
@@ -330,17 +456,51 @@ static void write_count(const weivel_standard_described_type *type, const char *
     }
 }
 
-static void build_struct(arena *owner, const weivel_standard_description *description,
-                         const weivel_standard_described_type *type, const weivel_json_value *json, unsigned char *at) {
+/** 1 when a vector may give the member: not the leading `size`, a STORAGE, or a SIZE counting another member. */
+static int is_given_member(const weivel_standard_described_type *type, size_t member) {
+    const weivel_standard_described_member *described = &type->members[member];
+    size_t other;
+    if ((member == 0 && strcmp(described->name, "size") == 0) ||
+        described->kind == WEIVEL_STANDARD_DESCRIBED_STORAGE) {
+        return 0;
+    }
+    for (other = 0; other < type->member_count; other++) {
+        if (type->members[other].count != NULL && strcmp(type->members[other].count, described->name) == 0) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+/** 1 when every key of `json` names a member a vector may give. */
+static int names_given_members(const weivel_standard_described_type *type, const weivel_json_value *json) {
+    size_t key;
     size_t member;
-    if (type == NULL || at == NULL) {
-        owner->failed = 1;
-        return;
+    for (key = 0; key < weivel_json_object_size(json); key++) {
+        int named = 0;
+        for (member = 0; !named && member < type->member_count; member++) {
+            named = strcmp(type->members[member].name, weivel_json_object_key_at(json, key)) == 0 &&
+                    is_given_member(type, member);
+        }
+        if (!named) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+static int build_struct(arena *owner, const weivel_standard_description *description,
+                        const weivel_standard_described_type *type, const weivel_json_value *json, unsigned char *at) {
+    size_t member;
+    if (type == NULL || at == NULL || weivel_json_kind_of(json) != WEIVEL_JSON_OBJECT ||
+        !names_given_members(type, json)) {
+        return 0;
     }
     for (member = 0; member < type->member_count; member++) {
         const weivel_standard_described_member *described = &type->members[member];
         built_kind kind = {described->kind, described->element, described->type};
         const weivel_json_value *given = weivel_json_object_get(json, described->name);
+        size_t count = 0;
         if (member == 0 && strcmp(described->name, "size") == 0) {
             uint32_t size = (uint32_t)type->size;
             memcpy(at, &size, sizeof size);
@@ -349,9 +509,12 @@ static void build_struct(arena *owner, const weivel_standard_description *descri
         if (given == NULL && described->kind != WEIVEL_STANDARD_DESCRIBED_VALUE) {
             continue;
         }
-        write_count(type, described->count, at,
-                    build_slot(owner, description, &kind, given, at + described->offset));
+        if (!build_slot(owner, description, &kind, given, at + described->offset, &count)) {
+            return 0;
+        }
+        write_count(type, described->count, at, count);
     }
+    return 1;
 }
 
 static int in_part(const weivel_standard_described_operation *operation, size_t at, weivel_standard_wire_part part) {
@@ -418,44 +581,83 @@ static size_t parameter_named(const weivel_standard_described_operation *operati
     return SIZE_MAX;
 }
 
-static void build_input(arena *owner, const weivel_standard_description *description, wire_call *call, size_t at,
-                        const weivel_json_value *given) {
+static int is_counting_parameter(const weivel_standard_described_operation *operation, size_t at) {
+    size_t other;
+    for (other = 1; other < operation->parameter_count; other++) {
+        if (operation->parameters[other].count != NULL &&
+            strcmp(operation->parameters[other].count, operation->parameters[at + 1].name) == 0) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/** 1 when every key of `value` names a parameter of the part that a vector may give, a counting SIZE never. */
+static int names_given_parameters(const wire_call *call, weivel_standard_wire_part part,
+                                  const weivel_json_value *value) {
+    size_t key;
+    for (key = 0; key < weivel_json_object_size(value); key++) {
+        size_t at = parameter_named(call->operation, weivel_json_object_key_at(value, key));
+        if (at == SIZE_MAX || !in_part(call->operation, at, part) || is_counting_parameter(call->operation, at)) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+static int build_input(arena *owner, const weivel_standard_description *description, wire_call *call, size_t at,
+                       const weivel_json_value *given) {
     const weivel_standard_described_parameter *parameter = &call->operation->parameters[at + 1];
     built_kind kind = {parameter->kind, parameter->element, parameter->type};
     size_t counter = parameter_named(call->operation, parameter->count);
-    size_t count = build_slot(owner, description, &kind, given, &call->slots[at]);
+    size_t count = 0;
+    if (!build_slot(owner, description, &kind, given, &call->slots[at], &count)) {
+        return 0;
+    }
     if (counter != SIZE_MAX) {
         memcpy(&call->slots[counter], &count, sizeof count);
     }
+    return 1;
 }
 
-static void build_answer(arena *owner, const weivel_standard_description *description, wire_call *call, size_t at,
-                         const weivel_json_value *given) {
+/** Builds into the consumer's empty answer; an operation that prepared none has no answer to build. */
+static int build_answer(arena *owner, const weivel_standard_description *description, wire_call *call, size_t at,
+                        const weivel_json_value *given) {
     const weivel_standard_described_parameter *parameter = &call->operation->parameters[at + 1];
     built_kind kind = {parameter->kind, parameter->element, parameter->type};
-    if (parameter->kind == WEIVEL_STANDARD_DESCRIBED_POINTER) {
-        build_struct(owner, description, type_named(description, parameter->type), given, call->slots[at].pointer);
-    } else if (parameter->kind == WEIVEL_STANDARD_DESCRIBED_VALUE) {
-        build_value(owner, given, &((weivel_standard_value_tree *)call->slots[at].pointer)->root);
-    } else {
-        build_slot(owner, description, &kind, given, call->slots[at].pointer);
+    size_t count = 0;
+    if (call->slots[at].pointer == NULL) {
+        return 0;
     }
+    if (parameter->kind == WEIVEL_STANDARD_DESCRIBED_POINTER) {
+        return build_struct(owner, description, type_named(description, parameter->type), given,
+                            call->slots[at].pointer);
+    }
+    if (parameter->kind == WEIVEL_STANDARD_DESCRIBED_VALUE) {
+        return build_value(owner, given, &((weivel_standard_value_tree *)call->slots[at].pointer)->root);
+    }
+    return build_slot(owner, description, &kind, given, call->slots[at].pointer, &count);
 }
 
-void wire_call_build(arena *owner, const weivel_standard_description *description, wire_call *call,
-                     weivel_standard_wire_part part, const weivel_json_value *value) {
+int wire_call_build(arena *owner, const weivel_standard_description *description, wire_call *call,
+                    weivel_standard_wire_part part, const weivel_json_value *value) {
     size_t at;
-    for (at = 0; !owner->failed && at + 1 < call->operation->parameter_count; at++) {
+    if (weivel_json_kind_of(value) != WEIVEL_JSON_OBJECT || !names_given_parameters(call, part, value)) {
+        return 0;
+    }
+    for (at = 0; at + 1 < call->operation->parameter_count; at++) {
         const weivel_json_value *given = weivel_json_object_get(value, call->operation->parameters[at + 1].name);
+        int built;
         if (!in_part(call->operation, at, part) || given == NULL) {
             continue;
         }
-        if (part == WEIVEL_STANDARD_WIRE_INPUTS) {
-            build_input(owner, description, call, at, given);
-        } else {
-            build_answer(owner, description, call, at, given);
+        built = part == WEIVEL_STANDARD_WIRE_INPUTS ? build_input(owner, description, call, at, given)
+                                                    : build_answer(owner, description, call, at, given);
+        if (!built) {
+            return 0;
         }
     }
+    return !owner->failed;
 }
 
 static void release_answered_storage(const weivel_standard_described_type *type, const void *answer) {

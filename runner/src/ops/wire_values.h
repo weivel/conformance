@@ -42,22 +42,25 @@ int wire_call_prepare(arena *owner, const weivel_standard_description *descripti
 
 /**
  * Builds `part` of the call from `value`, a JSON object by parameter name, walking the description: an integer kind as
- * a number or a decimal string, an F64 as a number or {"bits": "<hex>"}, a TEXT as a string or null, TEXTS as a list,
- * BYTES as hex, a struct as an object by member name (an absent member zero, a counting SIZE never written, a leading
- * `size` the struct's own), a POINTER as null or its element, an ARRAY as a list, a VALUE as the JSON it is (NONE when
- * absent), and a HANDLE as its id, standing for the address equal to it. Every block comes from `owner`, which is
- * `failed` when one could not be taken.
+ * a JSON integer or a decimal string within its width, an F64 as a number or {"bits": "<16 hex digits>"}, a TEXT as a
+ * string or null, TEXTS as a list of them or null, BYTES as hex or null, a struct as an object by member name (an absent
+ * member zero), a POINTER as null or its element, an ARRAY as a list or null, a VALUE as the JSON it is (NONE when
+ * absent), and a HANDLE as its id or null, standing for the address equal to it. Returns 0 for anything else: a key
+ * naming no parameter of the part or no member, a leading `size`, a STORAGE or a SIZE counting another, a fraction, a
+ * number past its kind's width, an unparseable string, a wrong JSON kind, an answer the operation does not prepare, or
+ * `owner` failing to take a block.
  */
-void wire_call_build(arena *owner, const weivel_standard_description *description, wire_call *call,
-                     weivel_standard_wire_part part, const weivel_json_value *value);
+int wire_call_build(arena *owner, const weivel_standard_description *description, wire_call *call,
+                    weivel_standard_wire_part part, const weivel_json_value *value);
 
 /** Frees what a decode answered into the call: its storages, and each answered struct's or tree's storage. */
 void wire_call_release_arrived(const weivel_standard_description *description, const wire_call *call,
                                void **storages);
 
 /**
- * Lowercase hex, any whitespace between digits, as bytes taken from `owner`; NULL with `*length` 0 for none. Returns 0
- * for any other character or an odd count of digits.
+ * Lowercase hex, whitespace allowed between bytes but never inside one, as bytes taken from `owner`; NULL with
+ * `*length` 0 for none. Returns 0 for any other character, whitespace between a byte's two digits, or an odd count of
+ * digits.
  */
 int wire_bytes_of_hex(arena *owner, const char *hex, uint8_t **bytes, size_t *length);
 

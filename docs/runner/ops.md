@@ -150,28 +150,37 @@ blocking, and a nested definition called until the answer that carried it is rel
 Asks the standard's codec (`weivel/wire.h`) about one contract of its test library `weivel_standard_wire_probe`
 (`test/wire/probe.h` and `test/wire/refused.h` of the standard): `probe`, which reaches every kind the wire carries,
 or `takes_definition`, `answers_definition`, `carries_definition` and `carries_description`, which each reach one kind
-it refuses. `given.contract` names it, and the rest of `given` says which of three questions is asked:
+it refuses. `given.contract` names it, and the rest of `given` says which of three questions is asked. A `given` holding
+any other key, both `value` and `bytes`, or an `operation` or a `part` with neither, asks no question and is answered
+nothing, so a misspelt key cannot turn a call into a contract question:
 
 - Given `{ contract, operation, part, value }`, `part` being `inputs`, `answers` or `refusal`, it encodes that part of
-  a call of `operation` holding `value`. Answers `{ bytes, refused, path }`: `bytes` is the encoding as lowercase hex
-  with nothing between the digits, answered only when decoding those bytes and encoding what arrived gives the same
-  bytes again, so a codec that writes what it cannot read back fails the vector; otherwise `bytes` is null and
-  `again` answers the second encoding, or null when the decode refused the first. `refused` is true, with the
-  refusal's `path`, when the encode itself refuses the value.
-- Given `{ contract, operation, part, bytes }`, it decodes `bytes`, hex with any whitespace between digits, as that
-  part. Answers `{ refused, path }`: `refused` is true when the decode refuses them, and `path` the refusal's path, the
-  parameter's name first (`sample.tags[3]`, `""` for bytes left after the part), null when it reads them.
+  a call of `operation` holding `value`. When the encode succeeds it answers `{ bytes, refused: false, path: null }`:
+  `bytes` is the encoding as lowercase hex with nothing between the digits, answered only when decoding those bytes and
+  encoding what arrived gives the same bytes again, so a codec that writes what it cannot read back fails the vector;
+  otherwise `bytes` is null and `again` answers the second encoding, null when the decode refused the first or the
+  second encode refused what arrived. When the encode refuses the value it answers `{ refused: true, path }` with the
+  refusal's path, and no `bytes` key.
+- Given `{ contract, operation, part, bytes }`, it decodes `bytes` as that part. `bytes` is lowercase hex, whitespace
+  allowed between bytes and never between the two digits of one. Answers `{ refused, path }`, and `bytes` when the
+  decode reads them: `refused` is true when the decode refuses them, with `path` the refusal's path, the parameter's
+  name first (`sample.tags[3]`, `""` for bytes left after the part); when it reads them, `path` is null and `bytes` is
+  what arrived encoded again, as the encode answers it, or null when that encode refuses it, so a decoder that accepts
+  bytes and writes nothing, or the wrong values, fails the vector.
 - Given `{ contract }` alone, it makes the contract. Answers `{ refused, path }` likewise, `path` naming the parameter
   (`operations[0].parameters[1]`) or the member (`types[3].members[0]`) that cannot cross.
 
-`value` is a JSON object by parameter name, built by walking the contract's description: an integer kind as a number
-or a decimal string, an F64 as a number or `{ "bits": "<hex>" }`, a TEXT as a string or null, TEXTS as a list, BYTES
-as hex, a struct as an object by member name (an absent member zero, a counting SIZE never written, a leading `size`
-the struct's own), a POINTER as null or its element, an ARRAY as a list, a VALUE as the JSON it is (NONE when absent),
-and a HANDLE as its id. A handle crosses as its id, and a decoded id stands for the handle equal to it, so a vector
-names a handle by the id it crosses as. These vectors cover `wire`, the byte format, a section of its own: the wire
-is what lets two languages exchange a call without reading each other's memory, so every language with its own codec
-is held to the same bytes.
+`value` is a JSON object by parameter name, built by walking the contract's description: an integer kind as a JSON
+integer or a decimal string of digits, a `-` first only for an I64, within the kind's width; an F64 as a number or
+`{ "bits": "<16 lowercase hex digits>" }`; a TEXT as a string or null; TEXTS as a list of them or null; BYTES as hex or
+null; a struct as an object by member name, an absent member zero; a POINTER as null or its element; an ARRAY as a
+list or null; a VALUE as the JSON it is, NONE when absent; and a HANDLE as its id or null. **The reader is exact**, so
+it answers nothing for a key naming no parameter of the part asked about or no member, a leading `size`, a STORAGE or a
+SIZE that counts another (each is the codec's to fill), an integer with a fraction, past its width or written as a
+string that is not plain digits, a value of the wrong JSON kind, or an answer for an operation that answers nothing. A
+handle crosses as its id, and a decoded id stands for the handle equal to it, so a vector names a handle by the id it
+crosses as. These vectors cover `wire`, the byte format, a section of its own: the wire is what lets two languages
+exchange a call without reading each other's memory, so every language with its own codec is held to the same bytes.
 
 ## `unbound`
 

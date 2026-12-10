@@ -1,0 +1,15 @@
+{
+  "id": "wire/decodes-a-text-texts-and-bytes-and-encodes-them-again",
+  "op": "wire",
+  "covers": "wire",
+  "given": {
+    "contract": "probe",
+    "operation": "find",
+    "part": "inputs",
+    "bytes": "01010000006b02000000010100000061000200000000ff"
+  },
+  "then": {
+    "bytes": "01010000006b02000000010100000061000200000000ff",
+    "refused": false
+  }
+}
