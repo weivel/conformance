@@ -1,0 +1,96 @@
+{
+  "id": "host/events/a-payload-is-heard-as-json",
+  "op": "host",
+  "covers": "host",
+  "given": {
+    "stubHost": {
+      "mode": "serve",
+      "plugins": [
+        {
+          "name": "alpha",
+          "directory": "alpha",
+          "manifest": "alpha/manifest.json",
+          "scope": true
+        },
+        {
+          "name": "beta",
+          "directory": "beta",
+          "manifest": "beta/manifest.json",
+          "scope": true
+        }
+      ]
+    },
+    "plugins": [
+      {
+        "name": "alpha",
+        "events": {
+          "subscribes": [
+            "beta.said"
+          ]
+        },
+        "activate": [
+          {
+            "subscribe": "beta.said"
+          }
+        ]
+      },
+      {
+        "name": "beta",
+        "events": {
+          "publishes": [
+            "beta.said"
+          ]
+        },
+        "activate": [
+          {
+            "publish": {
+              "topic": "beta.said",
+              "payload": {
+                "say": "he said \"hi\" \\ end\n\ttab\u0001",
+                "nothing": null,
+                "half": -0.5,
+                "big": 1e+21,
+                "small": 1e-07,
+                "hundred": 100,
+                "list": [
+                  true,
+                  false
+                ]
+              }
+            }
+          },
+          {
+            "publish": {
+              "topic": "beta.said",
+              "payload": null
+            }
+          },
+          {
+            "publish": {
+              "topic": "beta.said"
+            }
+          }
+        ]
+      }
+    ],
+    "stopAfter": "tick 1 first"
+  },
+  "then": {
+    "record": {
+      "equals": [
+        "start",
+        "open alpha scoped",
+        "open beta scoped",
+        "log alpha info \"heard alpha beta.said from beta {\\\"say\\\":\\\"he said \\\\\\\"hi\\\\\\\" \\\\\\\\ end\\\\n\\\\ttab\\\\u0001\\\",\\\"nothing\\\":null,\\\"half\\\":-0.5,\\\"big\\\":1e+21,\\\"small\\\":1e-7,\\\"hundred\\\":100,\\\"list\\\":[true,false]} dropped 0\"",
+        "log alpha info \"heard alpha beta.said from beta null dropped 0\"",
+        "log alpha info \"heard alpha beta.said from beta none dropped 0\"",
+        "started 2",
+        "outcome alpha activated no-detail",
+        "outcome beta activated no-detail",
+        "tick 1 first",
+        "stop"
+      ]
+    },
+    "exit": 0
+  }
+}

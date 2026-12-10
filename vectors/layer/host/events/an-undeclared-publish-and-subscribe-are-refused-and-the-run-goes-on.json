@@ -1,0 +1,62 @@
+{
+  "id": "host/events/an-undeclared-publish-and-subscribe-are-refused-and-the-run-goes-on",
+  "op": "host",
+  "covers": "host",
+  "given": {
+    "stubHost": {
+      "mode": "serve",
+      "plugins": [
+        {
+          "name": "alpha",
+          "directory": "alpha",
+          "manifest": "alpha/manifest.json",
+          "scope": true
+        }
+      ]
+    },
+    "plugins": [
+      {
+        "name": "alpha",
+        "events": {
+          "publishes": [
+            "alpha.said"
+          ],
+          "subscribes": [
+            "alpha.said"
+          ]
+        },
+        "activate": [
+          {
+            "publish": {
+              "topic": "beta.said",
+              "payload": 1
+            }
+          },
+          {
+            "subscribe": "beta.said"
+          },
+          {
+            "log": "up"
+          }
+        ]
+      }
+    ],
+    "stopAfter": "tick 1 first"
+  },
+  "then": {
+    "record": {
+      "equals": [
+        "start",
+        "open alpha scoped",
+        "log alpha info \"refused publish alpha beta.said\"",
+        "log alpha info \"refused subscribe alpha beta.said\"",
+        "log alpha info \"up\"",
+        "started 1",
+        "outcome alpha activated no-detail",
+        "tick 1 first",
+        "stop"
+      ]
+    },
+    "exit": 0
+  }
+}
