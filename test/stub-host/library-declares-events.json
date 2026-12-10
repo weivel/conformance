@@ -1,0 +1,11 @@
+{
+  "importName": "stub-host-events",
+  "version": "1.0.0",
+  "services": [
+    {
+      "id": "weivel.events",
+      "description": "stub_host_log_description",
+      "functions": [{ "name": "definition", "symbol": "stub_host_log_definition", "kind": "definition" }]
+    }
+  ]
+}

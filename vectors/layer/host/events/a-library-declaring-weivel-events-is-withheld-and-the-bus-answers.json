@@ -1,0 +1,62 @@
+{
+  "id": "host/events/a-library-declaring-weivel-events-is-withheld-and-the-bus-answers",
+  "op": "host",
+  "covers": "host",
+  "given": {
+    "stubHost": {
+      "mode": "serve",
+      "libraries": [
+        {
+          "stubHostDeclaration": "library-declares-events.json"
+        }
+      ],
+      "plugins": [
+        {
+          "name": "alpha",
+          "directory": "alpha",
+          "manifest": "alpha/manifest.json",
+          "scope": true
+        }
+      ]
+    },
+    "plugins": [
+      {
+        "name": "alpha",
+        "events": {
+          "publishes": [
+            "alpha.said"
+          ],
+          "subscribes": [
+            "alpha.said"
+          ]
+        },
+        "activate": [
+          {
+            "subscribe": "alpha.said"
+          },
+          {
+            "publish": {
+              "topic": "alpha.said",
+              "payload": 1
+            }
+          }
+        ]
+      }
+    ],
+    "stopAfter": "tick 1 first"
+  },
+  "then": {
+    "record": {
+      "equals": [
+        "start",
+        "open alpha scoped",
+        "log alpha info \"heard alpha alpha.said from alpha 1 dropped 0\"",
+        "started 1",
+        "outcome alpha activated no-detail",
+        "tick 1 first",
+        "stop"
+      ]
+    },
+    "exit": 0
+  }
+}

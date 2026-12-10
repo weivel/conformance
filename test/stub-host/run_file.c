@@ -1,5 +1,7 @@
 #include "run.h"
 
+#include <weivel/event_bus.h>
+
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -505,11 +507,13 @@ static int read_event_queue_capacity(reading *state, const weivel_json_value *ro
     if (member == NULL) {
         return 1;
     }
-    if (!weivel_json_as_int64(member, &capacity) || capacity < 0 || capacity > UINT32_MAX) {
-        return refuse(state, "eventQueueCapacity must be a whole number from 0 to 4294967295");
+    if (!weivel_json_as_int64(member, &capacity) || capacity < 0 ||
+        capacity > (int64_t)WEIVEL_STANDARD_EVENT_QUEUE_CAPACITY_LIMIT) {
+        return refuse(state, "eventQueueCapacity must be a whole number from 0 to %u",
+                      (unsigned)WEIVEL_STANDARD_EVENT_QUEUE_CAPACITY_LIMIT);
     }
     state->run->event_queue_capacity = (uint32_t)capacity;
-    state->run->event_queue_capacity_given = 1;
+    state->run->event_queue_capacity_given = capacity != 0;
     return 1;
 }
 

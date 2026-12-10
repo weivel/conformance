@@ -1,0 +1,80 @@
+{
+  "id": "host/events/an-action-is-followed-by-one-delivery",
+  "op": "host",
+  "covers": "host",
+  "given": {
+    "stubHost": {
+      "mode": "action",
+      "plugins": [
+        {
+          "name": "alpha",
+          "directory": "alpha",
+          "manifest": "alpha/manifest.json",
+          "scope": true
+        }
+      ],
+      "action": {
+        "plugin": "alpha",
+        "name": "ping"
+      }
+    },
+    "plugins": [
+      {
+        "name": "alpha",
+        "events": {
+          "publishes": [
+            "alpha.ping",
+            "alpha.pong"
+          ],
+          "subscribes": [
+            "alpha.ping",
+            "alpha.pong"
+          ]
+        },
+        "activate": [
+          {
+            "subscribe": "alpha.ping",
+            "onHear": [
+              {
+                "publish": {
+                  "topic": "alpha.pong",
+                  "payload": 2
+                }
+              }
+            ]
+          },
+          {
+            "subscribe": "alpha.pong"
+          }
+        ],
+        "actions": {
+          "ping": {
+            "steps": [
+              {
+                "publish": {
+                  "topic": "alpha.ping",
+                  "payload": 1
+                }
+              }
+            ],
+            "answer": "pinged"
+          }
+        }
+      }
+    ]
+  },
+  "then": {
+    "record": {
+      "equals": [
+        "start",
+        "open alpha scoped",
+        "started 1",
+        "outcome alpha activated no-detail",
+        "log alpha info \"heard alpha alpha.ping from alpha 1 dropped 0\"",
+        "finished result \"pinged\"",
+        "stop"
+      ]
+    },
+    "exit": 0
+  }
+}
