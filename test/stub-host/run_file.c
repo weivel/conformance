@@ -1,5 +1,7 @@
 #include "run.h"
 
+#include <weivel/event_bus.h>
+
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -499,6 +501,22 @@ static int read_exit(reading *state, const weivel_json_value *root) {
     return 1;
 }
 
+static int read_event_queue_capacity(reading *state, const weivel_json_value *root) {
+    const weivel_json_value *member = weivel_json_object_get(root, "eventQueueCapacity");
+    int64_t capacity = 0;
+    if (member == NULL) {
+        return 1;
+    }
+    if (!weivel_json_as_int64(member, &capacity) || capacity < 0 ||
+        capacity > (int64_t)WEIVEL_STANDARD_EVENT_QUEUE_CAPACITY_LIMIT) {
+        return refuse(state, "eventQueueCapacity must be a whole number from 0 to %u",
+                      (unsigned)WEIVEL_STANDARD_EVENT_QUEUE_CAPACITY_LIMIT);
+    }
+    state->run->event_queue_capacity = (uint32_t)capacity;
+    state->run->event_queue_capacity_given = capacity != 0;
+    return 1;
+}
+
 static int read_refusal(reading *state, const weivel_json_value *refuse_member, const char *key, char **detail) {
     const weivel_json_value *member = weivel_json_object_get(refuse_member, key);
     const char *text = weivel_json_as_string(member);
@@ -557,7 +575,7 @@ static int read_root(reading *state, const weivel_json_value *root) {
     }
     return read_mode(state, root) && read_libraries(state, root) && read_plugins(state, root) &&
            read_action(state, root) && read_ticks(state, root) && read_exit(state, root) &&
-           read_refusals(state, root) && read_malformed_tick(state, root);
+           read_refusals(state, root) && read_malformed_tick(state, root) && read_event_queue_capacity(state, root);
 }
 
 static int read_text(reading *state, const char *text, size_t length) {

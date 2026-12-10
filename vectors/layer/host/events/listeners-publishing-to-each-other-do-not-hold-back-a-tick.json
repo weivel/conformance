@@ -1,0 +1,84 @@
+{
+  "id": "host/events/listeners-publishing-to-each-other-do-not-hold-back-a-tick",
+  "op": "host",
+  "covers": "host",
+  "given": {
+    "stubHost": {
+      "mode": "serve",
+      "ticks": [
+        40
+      ],
+      "plugins": [
+        {
+          "name": "alpha",
+          "directory": "alpha",
+          "manifest": "alpha/manifest.json",
+          "scope": true
+        }
+      ]
+    },
+    "plugins": [
+      {
+        "name": "alpha",
+        "events": {
+          "publishes": [
+            "alpha.ping",
+            "alpha.pong"
+          ],
+          "subscribes": [
+            "alpha.ping",
+            "alpha.pong"
+          ]
+        },
+        "activate": [
+          {
+            "subscribe": "alpha.ping",
+            "quiet": true,
+            "onHear": [
+              {
+                "publish": {
+                  "topic": "alpha.pong"
+                }
+              }
+            ]
+          },
+          {
+            "subscribe": "alpha.pong",
+            "quiet": true,
+            "onHear": [
+              {
+                "publish": {
+                  "topic": "alpha.ping"
+                }
+              }
+            ]
+          },
+          {
+            "publish": {
+              "topic": "alpha.ping"
+            }
+          },
+          {
+            "log": "up"
+          }
+        ]
+      }
+    ],
+    "stopAfter": "tick 2 on-time"
+  },
+  "then": {
+    "record": {
+      "equals": [
+        "start",
+        "open alpha scoped",
+        "log alpha info \"up\"",
+        "started 1",
+        "outcome alpha activated no-detail",
+        "tick 1 first",
+        "tick 2 on-time",
+        "stop"
+      ]
+    },
+    "exit": 0
+  }
+}
