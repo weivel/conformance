@@ -56,6 +56,9 @@ if(WIN32)
 else()
     set(another_platform windows)
 endif()
+benchmark_test(cross_process_gate_holds_the_committed_budget weivel-benchmark-cross-process 0 gate
+    ${CMAKE_CURRENT_SOURCE_DIR}/cross-process.txt -DRELEASE_ONLY=ON)
+set_tests_properties(cross_process_gate_holds_the_committed_budget PROPERTIES LABELS release-benchmark)
 set(another_platform_budget ${CMAKE_CURRENT_BINARY_DIR}/cross-process-another-platform.txt)
 file(WRITE ${another_platform_budget}
     "round-trip-64-median ${another_platform} 1000000\n"
