@@ -48,7 +48,7 @@ static int is_all_digits(const char *text) {
 
 int covers_is_valid(const char *covers) {
     static const char INVARIANT[] = "invariant-";
-    if (strcmp(covers, "host") == 0) {
+    if (strcmp(covers, "host") == 0 || strcmp(covers, "wire") == 0) {
         return 1;
     }
     if (strncmp(covers, "12.", 3) == 0) {
@@ -152,7 +152,7 @@ static int check_shape(const vector *candidate, char *error, size_t error_size) 
     }
     if (candidate->covers == NULL || !covers_is_valid(candidate->covers)) {
         return refuse(error, error_size, "%s is not a valid vector: %s", path,
-                      "covers must be 12.1 to 12.6, invariant-1 to invariant-14, or host");
+                      "covers must be 12.1 to 12.6, invariant-1 to invariant-14, host or wire");
     }
     if (candidate->given == NULL || candidate->then == NULL) {
         return refuse(error, error_size, "%s is not a valid vector: %s", path, "given and then must be objects");

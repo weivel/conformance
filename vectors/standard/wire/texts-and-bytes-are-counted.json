@@ -1,0 +1,21 @@
+{
+  "id": "wire/texts-and-bytes-are-counted",
+  "op": "wire",
+  "covers": "wire",
+  "given": {
+    "contract": "probe",
+    "operation": "find",
+    "part": "inputs",
+    "value": {
+      "key": "k",
+      "keys": [
+        "a",
+        null
+      ],
+      "bytes": "00ff"
+    }
+  },
+  "then": {
+    "bytes": "01010000006b02000000010100000061000200000000ff"
+  }
+}

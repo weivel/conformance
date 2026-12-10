@@ -45,8 +45,8 @@ void corpus_free(corpus *loaded);
 size_t corpus_count_in(const corpus *loaded, const char *directory);
 
 /**
- * 1 when `covers` names a section of the design (`12.1` to `12.6`), an invariant (`invariant-1` to `invariant-14`), or
- * `host`, the host contract of the standard's `weivel/host.h`.
+ * 1 when `covers` names a section of the design (`12.1` to `12.6`), an invariant (`invariant-1` to `invariant-14`),
+ * `host`, the host contract of the standard's `weivel/host.h`, or `wire`, the byte format of its `weivel/wire.h`.
  */
 int covers_is_valid(const char *covers);
 

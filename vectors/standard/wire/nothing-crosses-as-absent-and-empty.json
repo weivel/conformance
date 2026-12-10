@@ -1,0 +1,18 @@
+{
+  "id": "wire/nothing-crosses-as-absent-and-empty",
+  "op": "wire",
+  "covers": "wire",
+  "given": {
+    "contract": "probe",
+    "operation": "find",
+    "part": "inputs",
+    "value": {
+      "key": null,
+      "keys": [],
+      "bytes": ""
+    }
+  },
+  "then": {
+    "bytes": "000000000000000000"
+  }
+}

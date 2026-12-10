@@ -1,0 +1,19 @@
+{
+  "id": "wire/a-refusal-crosses-without-its-size-or-storage",
+  "op": "wire",
+  "covers": "wire",
+  "given": {
+    "contract": "probe",
+    "operation": "reflect",
+    "part": "refusal",
+    "value": {
+      "refusal": {
+        "detail": "no",
+        "fix": "later"
+      }
+    }
+  },
+  "then": {
+    "bytes": "01020000006e6f01050000006c61746572"
+  }
+}
