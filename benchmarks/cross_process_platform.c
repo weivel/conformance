@@ -1,0 +1,271 @@
+#if !defined(_WIN32)
+#define _POSIX_C_SOURCE 200809L
+#endif
+#if defined(__APPLE__)
+/** Apple's headers hide mkdtemp under a strict _POSIX_C_SOURCE otherwise. */
+#define _DARWIN_C_SOURCE
+#endif
+
+#include "cross_process_platform.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#if defined(_WIN32)
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <bcrypt.h>
+#include <wchar.h>
+#else
+#include <signal.h>
+#include <sys/types.h>
+#include <sys/wait.h>
+#include <time.h>
+#include <unistd.h>
+#endif
+
+#define ENDPOINT_NAME_BYTES 16
+
+const char *platform_name(void) {
+#if defined(_WIN32)
+    return "windows";
+#elif defined(__APPLE__)
+    return "macos";
+#else
+    return "linux";
+#endif
+}
+
+static int hex_digit(char character) {
+    if (character >= '0' && character <= '9') {
+        return character - '0';
+    }
+    return character >= 'a' && character <= 'f' ? character - 'a' + 10 : -1;
+}
+
+int server_secret_from_environment(uint8_t *secret) {
+    const char *hex = getenv(SERVER_SECRET_VARIABLE);
+    size_t at;
+    if (hex == NULL || strlen(hex) != SERVER_SECRET_BYTES * 2) {
+        return 0;
+    }
+    for (at = 0; at < SERVER_SECRET_BYTES; at++) {
+        int high = hex_digit(hex[at * 2]);
+        int low = hex_digit(hex[at * 2 + 1]);
+        if (high < 0 || low < 0) {
+            return 0;
+        }
+        secret[at] = (uint8_t)(high * 16 + low);
+    }
+    return 1;
+}
+
+#if defined(_WIN32)
+
+static void write_hex(const uint8_t *bytes, size_t length, char *hex) {
+    static const char DIGITS[] = "0123456789abcdef";
+    size_t at;
+    for (at = 0; at < length; at++) {
+        hex[at * 2] = DIGITS[bytes[at] >> 4];
+        hex[at * 2 + 1] = DIGITS[bytes[at] & 0x0f];
+    }
+    hex[length * 2] = '\0';
+}
+
+static int random_bytes(uint8_t *bytes, size_t length) {
+    return BCryptGenRandom(NULL, bytes, (ULONG)length, BCRYPT_USE_SYSTEM_PREFERRED_RNG) >= 0;
+}
+
+int server_prepare(server_process *server) {
+    uint8_t name[ENDPOINT_NAME_BYTES];
+    char hex[ENDPOINT_NAME_BYTES * 2 + 1];
+    memset(server, 0, sizeof *server);
+    if (!random_bytes(name, sizeof name) || !random_bytes(server->secret, sizeof server->secret)) {
+        return 0;
+    }
+    write_hex(name, sizeof name, hex);
+    snprintf(server->endpoint, sizeof server->endpoint, "\\\\.\\pipe\\weivel-benchmark-%s", hex);
+    return 1;
+}
+
+static int command_line(const server_process *server, wchar_t *program, wchar_t *command, size_t capacity) {
+    wchar_t endpoint[SERVER_ENDPOINT_CAPACITY];
+    DWORD length = GetModuleFileNameW(NULL, program, MAX_PATH);
+    if (length == 0 || length == MAX_PATH ||
+        MultiByteToWideChar(CP_UTF8, 0, server->endpoint, -1, endpoint, SERVER_ENDPOINT_CAPACITY) == 0) {
+        return 0;
+    }
+    return swprintf(command, capacity, L"\"%ls\" serve %ls", program, endpoint) > 0;
+}
+
+/** The secret crosses in the environment, which only this user's processes can read, and never on the command line. */
+static int create_server(server_process *server, wchar_t *program, wchar_t *command) {
+    char hex[SERVER_SECRET_BYTES * 2 + 1];
+    STARTUPINFOW startup;
+    PROCESS_INFORMATION information;
+    BOOL created;
+    memset(&startup, 0, sizeof startup);
+    startup.cb = sizeof startup;
+    write_hex(server->secret, sizeof server->secret, hex);
+    if (!SetEnvironmentVariableA(SERVER_SECRET_VARIABLE, hex)) {
+        return 0;
+    }
+    created = CreateProcessW(program, command, NULL, NULL, FALSE, 0, NULL, NULL, &startup, &information);
+    SetEnvironmentVariableA(SERVER_SECRET_VARIABLE, NULL);
+    SecureZeroMemory(hex, sizeof hex);
+    if (!created) {
+        return 0;
+    }
+    CloseHandle(information.hThread);
+    server->process = (intptr_t)information.hProcess;
+    return 1;
+}
+
+int server_start(server_process *server, server_serve serve) {
+    wchar_t program[MAX_PATH];
+    wchar_t command[MAX_PATH + SERVER_ENDPOINT_CAPACITY + 16];
+    (void)serve;
+    server->started = command_line(server, program, command, sizeof command / sizeof command[0]) &&
+                      create_server(server, program, command);
+    return server->started;
+}
+
+static void record_exit(server_process *server) {
+    DWORD code = 0;
+    GetExitCodeProcess((HANDLE)server->process, &code);
+    server->exit_code = (int)code;
+    server->exited = 1;
+}
+
+int server_is_running(server_process *server) {
+    if (!server->started || server->exited) {
+        return 0;
+    }
+    if (WaitForSingleObject((HANDLE)server->process, 0) == WAIT_TIMEOUT) {
+        return 1;
+    }
+    record_exit(server);
+    return 0;
+}
+
+int server_finish(server_process *server, unsigned milliseconds) {
+    int clean;
+    if (!server->started) {
+        return 0;
+    }
+    if (!server->exited && WaitForSingleObject((HANDLE)server->process, milliseconds) == WAIT_TIMEOUT) {
+        TerminateProcess((HANDLE)server->process, 3);
+        WaitForSingleObject((HANDLE)server->process, INFINITE);
+        record_exit(server);
+        server->exit_code = -1;
+    } else if (!server->exited) {
+        record_exit(server);
+    }
+    clean = server->exit_code == 0;
+    CloseHandle((HANDLE)server->process);
+    server->started = 0;
+    return clean;
+}
+
+void platform_pause(unsigned milliseconds) {
+    Sleep(milliseconds);
+}
+
+double platform_now_nanoseconds(void) {
+    LARGE_INTEGER frequency;
+    LARGE_INTEGER counter;
+    if (!QueryPerformanceFrequency(&frequency) || !QueryPerformanceCounter(&counter)) {
+        return 0;
+    }
+    return (double)counter.QuadPart * 1e9 / (double)frequency.QuadPart;
+}
+
+#else
+
+static int random_bytes(uint8_t *bytes, size_t length) {
+    FILE *source = fopen("/dev/urandom", "rb");
+    size_t read = source == NULL ? 0 : fread(bytes, 1, length, source);
+    if (source != NULL) {
+        fclose(source);
+    }
+    return read == length;
+}
+
+int server_prepare(server_process *server) {
+    const char *base = getenv("TMPDIR");
+    memset(server, 0, sizeof *server);
+    snprintf(server->directory, sizeof server->directory, "%s/weivel-benchmark-XXXXXX",
+             base == NULL || base[0] == '\0' ? "/tmp" : base);
+    if (!random_bytes(server->secret, sizeof server->secret) || mkdtemp(server->directory) == NULL) {
+        server->directory[0] = '\0';
+        return 0;
+    }
+    snprintf(server->endpoint, sizeof server->endpoint, "%s/s", server->directory);
+    return 1;
+}
+
+int server_start(server_process *server, server_serve serve) {
+    pid_t child;
+    fflush(NULL);
+    child = fork();
+    if (child == 0) {
+        _exit(serve(server->endpoint, server->secret) ? 0 : 2);
+    }
+    server->started = child > 0;
+    server->process = (intptr_t)child;
+    return server->started;
+}
+
+static void record_exit(server_process *server, int status) {
+    server->exit_code = WIFEXITED(status) ? WEXITSTATUS(status) : -1;
+    server->exited = 1;
+}
+
+int server_is_running(server_process *server) {
+    int status = 0;
+    if (!server->started || server->exited) {
+        return 0;
+    }
+    if (waitpid((pid_t)server->process, &status, WNOHANG) == 0) {
+        return 1;
+    }
+    record_exit(server, status);
+    return 0;
+}
+
+int server_finish(server_process *server, unsigned milliseconds) {
+    unsigned waited;
+    int status = 0;
+    for (waited = 0; server_is_running(server) && waited < milliseconds; waited += 10) {
+        platform_pause(10);
+    }
+    if (server_is_running(server)) {
+        kill((pid_t)server->process, SIGKILL);
+        waitpid((pid_t)server->process, &status, 0);
+        server->exited = 1;
+        server->exit_code = -1;
+    }
+    if (server->directory[0] != '\0') {
+        unlink(server->endpoint);
+        rmdir(server->directory);
+    }
+    return server->started && server->exit_code == 0;
+}
+
+void platform_pause(unsigned milliseconds) {
+    struct timespec pause;
+    pause.tv_sec = (time_t)(milliseconds / 1000);
+    pause.tv_nsec = (long)(milliseconds % 1000) * 1000000L;
+    nanosleep(&pause, NULL);
+}
+
+double platform_now_nanoseconds(void) {
+    struct timespec now;
+    if (clock_gettime(CLOCK_MONOTONIC, &now) != 0) {
+        return 0;
+    }
+    return (double)now.tv_sec * 1e9 + (double)now.tv_nsec;
+}
+
+#endif

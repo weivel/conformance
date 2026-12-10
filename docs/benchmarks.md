@@ -12,6 +12,28 @@ drift job measured these medians in Release on 2026-11-12, four readings per run
 143.9 ns, macOS 85 to 97 ns, Linux 63.2 to 69.3 ns. The factor is wide enough for runner noise and narrow enough that
 an added system call, allocation or sleep in the call path trips it.
 
+## The cross-process round trip benchmark
+
+`weivel-benchmark-cross-process measure` measures a call's cost between two processes over the standard's transport
+(`weivel/wire_endpoint.h`), C to C, with no codec in the path: it starts itself again as a server (a fork on Linux and
+macOS, the program run again on Windows), which listens at a fresh endpoint, a socket in a new directory only this user may enter
+or a pipe named at random, and takes one connection whose handshake proves a fresh random 32-byte secret; the server
+then echoes every frame until the connection closes. The measuring side writes a whole `CALL` frame and reads the echo
+back, one round trip at a time: 1000 round trips of a 64-byte payload to warm up, then 10,000 timed, and 5 of a 1 MiB
+payload, then 100 timed. It prints `round-trip-64-median`, `round-trip-64-p99` and `round-trip-1mib-median` in
+nanoseconds, one `key value` line each, after the counts and the platform. `gate <budget-file>` exits 1 when any of
+the three is over its budget, and 2 when the budget is missing, malformed or holds no line for one of the three on
+this platform, or when nothing was measured, the server included: a server that does not end cleanly once the
+connection closes fails the run.
+
+`benchmarks/cross-process.txt` holds the budgets, a line `<measure> <platform> <nanoseconds>` each, the measure one
+of the three above and the platform `linux`, `windows` or `macos`, each pair once. It is empty, so nothing gates yet:
+the budgets are set as the core's control call's were, from CI's own Release measurements, at 2.5 times the slowest
+runner's highest median, and the p99 likewise from its highest p99, and not from the S-102 spike's figures on a
+workstation. The measure test, `cross_process_measure_prints_the_statistics`, runs in every build, so CI exercises
+the server, the handshake and the echo on all three systems. The committed-budget gate test is added with the first
+lines, once CI has measured them.
+
 ## The language benchmark rows
 
 Beside `control-call`, a language that binds descriptions carries the `described-call` row, and a language that moves
