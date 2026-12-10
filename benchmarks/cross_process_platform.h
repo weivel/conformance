@@ -1,0 +1,59 @@
+#ifndef CONFORMANCE_BENCHMARKS_CROSS_PROCESS_PLATFORM_H
+#define CONFORMANCE_BENCHMARKS_CROSS_PROCESS_PLATFORM_H
+
+#include <stddef.h>
+#include <stdint.h>
+
+#define SERVER_ENDPOINT_CAPACITY 512
+#define SERVER_SECRET_BYTES 32
+
+/** The environment variable a Windows server reads its session's secret from, as hex. */
+#define SERVER_SECRET_VARIABLE "WEIVEL_BENCHMARK_CROSS_PROCESS_SECRET"
+
+/** The name of the system this build runs on, as a budget line writes it: `linux`, `windows` or `macos`. */
+const char *platform_name(void);
+
+/** Serves one connection at `endpoint` until the other side closes it; 1 when it ended that way. */
+typedef int (*server_serve)(const char *endpoint, const uint8_t *secret);
+
+/**
+ * The serving child process and the place it listens at: a socket in a fresh directory only this user may enter, or
+ * a pipe named at random on Windows.
+ */
+typedef struct {
+    char endpoint[SERVER_ENDPOINT_CAPACITY];
+    char directory[SERVER_ENDPOINT_CAPACITY];
+    uint8_t secret[SERVER_SECRET_BYTES];
+    intptr_t process;
+    int started;
+    int exited;
+    int exit_code;
+} server_process;
+
+/** Picks the endpoint and a fresh secret from the system's random source; 1 on success. */
+int server_prepare(server_process *server);
+
+/**
+ * Starts the server at the prepared endpoint: on Windows this program run again as `serve <endpoint>`, the secret in
+ * SERVER_SECRET_VARIABLE, elsewhere a fork that calls `serve` itself. 1 when it started.
+ */
+int server_start(server_process *server, server_serve serve);
+
+/** 1 while the server has not exited. */
+int server_is_running(server_process *server);
+
+/**
+ * Waits up to `milliseconds` for the server to exit, then ends it, and removes the endpoint's directory; 1 when it
+ * exited by itself with code 0.
+ */
+int server_finish(server_process *server, unsigned milliseconds);
+
+/** Reads the secret a Windows server was handed; 1 on success. */
+int server_secret_from_environment(uint8_t *secret);
+
+void platform_pause(unsigned milliseconds);
+
+/** A monotonic clock in nanoseconds; 0 when the platform answers none. */
+double platform_now_nanoseconds(void);
+
+#endif
