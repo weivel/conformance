@@ -569,13 +569,135 @@ static int read_refusals(reading *state, const weivel_json_value *root) {
            read_refused_tick(state, refusals);
 }
 
+/** Reads the non-empty text `key` of `entry` as the run's own copy. */
+static int read_crossing_text(reading *state, const weivel_json_value *entry, const char *key, const char *where,
+                              char **text) {
+    const char *given = text_member(entry, key);
+    if (given == NULL || given[0] == '\0') {
+        return refuse(state, "%s.%s must be a non-empty text", where, key);
+    }
+    *text = stub_copy_text(given);
+    return *text != NULL || out_of_memory(state);
+}
+
+/** Reads `endpoint` and `secret`, the secret's bytes its text's UTF-8 bytes, which the program judges, not the stub. */
+static int read_endpoint_and_secret(reading *state, const weivel_json_value *entry, const char *where,
+                                    const char **endpoint, const uint8_t **secret, size_t *secret_length) {
+    char *read_endpoint = NULL;
+    char *read_secret = NULL;
+    if (weivel_json_kind_of(entry) != WEIVEL_JSON_OBJECT) {
+        return refuse(state, "%s must be an object", where);
+    }
+    if (!read_crossing_text(state, entry, "endpoint", where, &read_endpoint)) {
+        return 0;
+    }
+    *endpoint = read_endpoint;
+    if (!read_crossing_text(state, entry, "secret", where, &read_secret)) {
+        return 0;
+    }
+    *secret = (const uint8_t *)read_secret;
+    *secret_length = strlen(read_secret);
+    return 1;
+}
+
+static int read_export_capabilities(reading *state, const weivel_json_value *entry, weivel_standard_host_export *made,
+                                    const char *where) {
+    const weivel_json_value *capabilities = weivel_json_object_get(entry, "capabilities");
+    char **ids;
+    size_t at;
+    if (weivel_json_kind_of(capabilities) != WEIVEL_JSON_ARRAY || weivel_json_array_length(capabilities) == 0) {
+        return refuse(state, "%s.capabilities must be a list of at least one capability id", where);
+    }
+    ids = calloc(weivel_json_array_length(capabilities), sizeof *ids);
+    if (ids == NULL) {
+        return out_of_memory(state);
+    }
+    made->capabilities = (const char *const *)ids;
+    for (at = 0; at < weivel_json_array_length(capabilities); at++) {
+        const char *id = weivel_json_as_string(weivel_json_array_at(capabilities, at));
+        if (id == NULL || id[0] == '\0') {
+            return refuse(state, "%s.capabilities[%lu] must be a non-empty text", where, (unsigned long)at);
+        }
+        ids[at] = stub_copy_text(id);
+        if (ids[at] == NULL) {
+            return out_of_memory(state);
+        }
+        made->capability_count = at + 1;
+    }
+    return 1;
+}
+
+/** Allocates the `count` elements of a crossing list, zeroed, so a list freed half read frees only what it holds. */
+static void *crossing_list(reading *state, const weivel_json_value *list, const char *key, size_t element_size) {
+    void *made;
+    if (weivel_json_kind_of(list) != WEIVEL_JSON_ARRAY) {
+        refuse(state, "%s must be a list", key);
+        return NULL;
+    }
+    made = calloc(weivel_json_array_length(list) + 1, element_size);
+    if (made == NULL) {
+        out_of_memory(state);
+    }
+    return made;
+}
+
+static int read_exports(reading *state, const weivel_json_value *root) {
+    const weivel_json_value *exports = weivel_json_object_get(root, "exports");
+    stub_run *run = state->run;
+    char where[64];
+    size_t at;
+    if (exports == NULL) {
+        return 1;
+    }
+    run->exports = crossing_list(state, exports, "exports", sizeof *run->exports);
+    if (run->exports == NULL) {
+        return 0;
+    }
+    for (at = 0; at < weivel_json_array_length(exports); at++) {
+        const weivel_json_value *entry = weivel_json_array_at(exports, at);
+        weivel_standard_host_export *made = &run->exports[at];
+        run->export_count = at + 1;
+        snprintf(where, sizeof where, "exports[%lu]", (unsigned long)at);
+        if (!read_endpoint_and_secret(state, entry, where, &made->endpoint, &made->secret, &made->secret_length) ||
+            !read_export_capabilities(state, entry, made, where)) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+static int read_imports(reading *state, const weivel_json_value *root) {
+    const weivel_json_value *imports = weivel_json_object_get(root, "imports");
+    stub_run *run = state->run;
+    char where[64];
+    size_t at;
+    if (imports == NULL) {
+        return 1;
+    }
+    run->imports = crossing_list(state, imports, "imports", sizeof *run->imports);
+    if (run->imports == NULL) {
+        return 0;
+    }
+    for (at = 0; at < weivel_json_array_length(imports); at++) {
+        weivel_standard_host_import *made = &run->imports[at];
+        run->import_count = at + 1;
+        snprintf(where, sizeof where, "imports[%lu]", (unsigned long)at);
+        if (!read_endpoint_and_secret(state, weivel_json_array_at(imports, at), where, &made->endpoint, &made->secret,
+                                      &made->secret_length)) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
 static int read_root(reading *state, const weivel_json_value *root) {
     if (weivel_json_kind_of(root) != WEIVEL_JSON_OBJECT) {
         return refuse(state, RUN_FILE_NAME " must hold an object");
     }
     return read_mode(state, root) && read_libraries(state, root) && read_plugins(state, root) &&
            read_action(state, root) && read_ticks(state, root) && read_exit(state, root) &&
-           read_refusals(state, root) && read_malformed_tick(state, root) && read_event_queue_capacity(state, root);
+           read_refusals(state, root) && read_malformed_tick(state, root) && read_event_queue_capacity(state, root) &&
+           read_exports(state, root) && read_imports(state, root);
 }
 
 static int read_text(reading *state, const char *text, size_t length) {
@@ -661,11 +783,31 @@ static void free_plugin(stub_plugin *plugin) {
     free(plugin->secrets);
 }
 
+static void free_crossings(stub_run *run) {
+    size_t at;
+    size_t capability;
+    for (at = 0; at < run->export_count; at++) {
+        for (capability = 0; capability < run->exports[at].capability_count; capability++) {
+            free((void *)run->exports[at].capabilities[capability]);
+        }
+        free((void *)run->exports[at].capabilities);
+        free((void *)run->exports[at].endpoint);
+        free((void *)run->exports[at].secret);
+    }
+    free(run->exports);
+    for (at = 0; at < run->import_count; at++) {
+        free((void *)run->imports[at].endpoint);
+        free((void *)run->imports[at].secret);
+    }
+    free(run->imports);
+}
+
 void stub_run_free(stub_run *run) {
     size_t at;
     if (run == NULL) {
         return;
     }
+    free_crossings(run);
     for (at = 0; at < run->library_count; at++) {
         free((void *)run->libraries[at].binary);
         free((void *)run->libraries[at].declaration);

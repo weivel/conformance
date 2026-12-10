@@ -29,9 +29,13 @@ rust name rust-toolchain.toml
 rust source-root src
 rust crate-root src/lib.rs
 rust test-root tests
+# Rust exports and imports calls between programs in Task 4 of S-102, weivel's records; this line ends with it.
+rust layer-exempt host/wire
 typescript extension .ts
 typescript name package.json
 typescript name package-lock.json
 typescript pattern tsconfig*.json
 typescript source-root src
 typescript test-root test
+# TypeScript exports and imports calls between programs in Task 4 of S-102, weivel's records; this line ends with it.
+typescript layer-exempt host/wire

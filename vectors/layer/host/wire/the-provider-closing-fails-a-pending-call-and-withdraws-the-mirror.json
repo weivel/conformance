@@ -1,0 +1,108 @@
+{
+  "id": "host/wire/the-provider-closing-fails-a-pending-call-and-withdraws-the-mirror",
+  "op": "host",
+  "covers": "host",
+  "given": {
+    "exporter": {
+      "stubHost": {
+        "mode": "serve",
+        "libraries": [
+          {
+            "stubHostDeclaration": "library-publishes-the-relay.json"
+          }
+        ],
+        "plugins": [
+          {
+            "name": "alpha",
+            "directory": "alpha",
+            "manifest": "alpha/manifest.json",
+            "scope": true
+          }
+        ],
+        "exports": [
+          {
+            "capabilities": [
+              "stub-host.relay"
+            ],
+            "endpoint": "relay",
+            "secret": "the-kit-secret-of-at-least-thirty-two-bytes"
+          }
+        ]
+      },
+      "plugins": [
+        {
+          "name": "alpha",
+          "relay": "provides"
+        }
+      ],
+      "readyAfter": "tick 1 first",
+      "stopAfter": "log alpha info \"waiting 9\""
+    },
+    "stubHost": {
+      "mode": "serve",
+      "libraries": [
+        {
+          "stubHostDeclaration": "library-publishes-the-relay.json"
+        }
+      ],
+      "plugins": [
+        {
+          "name": "beta",
+          "directory": "beta",
+          "manifest": "beta/manifest.json",
+          "scope": true
+        }
+      ],
+      "imports": [
+        {
+          "endpoint": "relay",
+          "secret": "the-kit-secret-of-at-least-thirty-two-bytes"
+        }
+      ]
+    },
+    "plugins": [
+      {
+        "name": "beta",
+        "relay": "consumes",
+        "activate": [
+          {
+            "waitForTheEnd": 9
+          },
+          {
+            "awaitWithdrawn": true
+          }
+        ]
+      }
+    ],
+    "stopAfter": "tick 1 first"
+  },
+  "then": {
+    "record": {
+      "equals": [
+        "start",
+        "open beta scoped",
+        "log beta info \"waited 9 refused detail\"",
+        "log beta info \"relay withdrawn\"",
+        "started 1",
+        "outcome beta activated no-detail",
+        "tick 1 first",
+        "stop"
+      ]
+    },
+    "exit": 0,
+    "exporter": {
+      "record": {
+        "equals": [
+          "start",
+          "open alpha scoped",
+          "started 1",
+          "outcome alpha activated no-detail",
+          "tick 1 first",
+          "log alpha info \"waiting 9\"",
+          "stop"
+        ]
+      },
+      "exit": 0
+    }
+  }
+}
