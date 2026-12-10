@@ -6,9 +6,10 @@
  * The relay contract: a definition the stub host implements nowhere and publishes, in
  * `library-publishes-the-relay.json`, under the capability `stub-host.relay`, so a `host/wire/` vector has one
  * program export an implementation a plugin provides and another program call it through its mirror. Its operations
- * cover what crossing must carry: an answered struct and a refusal (`greet`), a stream behind a handle (`count`,
- * `next`, `release_run`), and a blocking call another call cancels while it is in flight (`wait`, `cancel`). What an
- * implementation answers is stated in the kit's docs/vectors/layer/host.md, so every language's plugin answers alike.
+ * cover what crossing must carry: an answered struct and a refusal (`greet`), a stream behind a handle a blocking
+ * call answers (`count`, `next`, `release_run`), and a blocking call another call cancels while it is in flight
+ * (`wait`, `cancel`). What an implementation answers is stated in the kit's docs/vectors/layer/host.md, so every
+ * language's plugin answers alike.
  */
 
 #include <stdint.h>
@@ -40,7 +41,8 @@ typedef struct stub_host_relay {
     weivel_status (*greet)(void *context, const char *name, stub_host_relay_greeting *greeting,
                            weivel_standard_service_refusal *refusal);
     /**
-     * Opens a run of the counts from `from` up to, and not including, `to`.
+     * Opens a run of the counts from `from` up to, and not including, `to`. @blocking it answers a handle as a
+     * provider's stream does, which may wait on I/O.
      *
      * @param run the consumer's empty handle, freed by `release_run`. Required.
      * @param refusal the consumer's empty refusal, or NULL for none, freed by `release_refusal`.

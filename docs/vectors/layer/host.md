@@ -549,9 +549,9 @@ plugin's name is its manifest's import name:
 
 - `greet` answers the greeting `hello <name> from <plugin>`, or, for the empty name, REFUSED with the detail
   `<plugin> greets no one nameless`;
-- `count` answers a run of the counts from `from` up to, and not including, `to`; `next` answers the next of them with
-  `ended` 0, and 0 with `ended` 1 once none is left; `release_run` writes `released run <from> <to>` at `info` through
-  the plugin's `weivel.log`;
+- `count`, which the contract marks blocking, answers a run of the counts from `from` up to, and not including, `to`;
+  `next` answers the next of them with `ended` 0, and 0 with `ended` 1 once none is left; `release_run` writes
+  `released run <from> <to>` at `info` through the plugin's `weivel.log`;
 - `wait` writes `waiting <ticket>` the same way before the wait is in flight, then waits until a `cancel` of the ticket
   reaches it, and answers REFUSED with the detail `ticket <ticket> was cancelled`; until the plugin is deactivated,
   `the provider stopped`; or for at most 10 seconds, `ticket <ticket> was never cancelled`;
@@ -559,28 +559,20 @@ plugin's name is its manifest's import name:
   it has, and 0, ending nothing, otherwise;
 - each release frees what it is handed, and a refusal's `fix` is the implementation's own.
 
-**What crosses** beside the codec's frames and the handshake (`weivel/wire.h` and `weivel/wire_endpoint.h` of the
-standard), which every language's export and import write and read alike. Every integer is little-endian, and a text
-is a `u32` byte length then its UTF-8 bytes:
+**What crosses** between the two programs, the list, a call's and a release's payload and an answer, is the wire's,
+defined in the standard's `docs/wire.md` ("The frames between two host programs") beside the frame and the codec, so
+every language's export and import write and read it alike.
 
-- the list, the first frame an export writes on a connection once its handshake passed and the plan's plugins have been
-  activated: kind LIST, call id 0, operation 0, status OK, and a payload of the `u32` wire version, a `u32` count, then
-  per entry the capability id, the providing plugin's import name and its identity, each a text, and the 32 bytes of
-  the fingerprint of the capability's contract (`weivel_standard_wire_fingerprint`). The handshake carries no
-  fingerprint, since an import knows no contract before it reads the list;
-- a call and a one-way release: kind CALL or ONE_WAY, the operation's index in the contract's description, and a
-  payload of the `u32` index of the list entry called, then the inputs part; an answer carries the call's id and
-  operation, the operation's status, and the answers part on OK, the refusal part on REFUSED when the operation takes a
-  refusal, and nothing otherwise.
-
-An import refuses a list of another wire version, and imports no entry whose contract no library it loaded publishes,
-or whose fingerprint differs from that library's. It stands one mirror plugin for each provider the list names, with
+An import waits at most five seconds for the list, refuses one of another wire version, and imports no entry whose
+contract no library it loaded publishes, or whose fingerprint differs from that library's; an import refused, broken
+or not listed in time is left out, and the run goes on. It stands one mirror plugin for each provider the list names, with
 that provider's import name and identity, providing each capability the list names for it, and each operation of a
 mirror blocks until its answer comes. When the connection ends it fails every call still waiting as its binding fails
 a call, REFUSED with a detail for an operation taking a refusal, and releases every mirror, so its holders hear it
 revoked. An export serves only what its plan exports, never a mirror; makes each operation the description lists as
 blocking on a thread of its own, and each other one, a release or `cancel` among them, as it reads it, so a `cancel`
-reaches a call in flight; and releases every handle a connection holds when the connection ends.
+reaches a call in flight; releases every handle a connection holds when the connection ends; and never calls into a
+provider whose plugin is no longer active, dropping what such a provider answers without its release.
 
 ## The `host/wire/` vectors
 
