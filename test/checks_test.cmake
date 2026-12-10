@@ -630,7 +630,7 @@ elseif(SCENARIO STREQUAL "purity_accepts_a_rust_layer_and_rejects_its_build_file
     expect(1 "package\\.json.*src/core/shim\\.c" "Cargo|lib\\.rs|toolchain|main\\.rs" ${PURITY} ${root} rust ${LANGUAGES})
     expect(1 "Cargo\\.lock.*Cargo\\.toml.*rust-toolchain\\.toml.*scripts/native/Cargo\\.toml" "shim\\.c|CONTENT"
         ${PURITY} ${root} kit ${LANGUAGES})
-elseif(SCENARIO STREQUAL "layers_reads_rust_tests_and_exempts_no_directory")
+elseif(SCENARIO STREQUAL "layers_reads_rust_tests")
     plant_layer_vectors("consume/a-listener;description/binding/a-call;host/a-run")
     plant("repo/tests/layers.rs" "layer_vectors! {\n    \"consume/a-listener\",\n    \"description/binding/a-call\",\n}\n")
     plant("repo/tests/ids.txt" "host/a-run\n")
