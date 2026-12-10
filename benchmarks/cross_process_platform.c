@@ -18,6 +18,8 @@
 #include <bcrypt.h>
 #include <wchar.h>
 #else
+#include <errno.h>
+#include <pthread.h>
 #include <signal.h>
 #include <sys/types.h>
 #include <sys/wait.h>
@@ -181,6 +183,53 @@ double platform_now_nanoseconds(void) {
     return (double)counter.QuadPart * 1e9 / (double)frequency.QuadPart;
 }
 
+struct platform_watchdog {
+    HANDLE stopped;
+    HANDLE thread;
+    unsigned milliseconds;
+    void (*expire)(void *context);
+    void *context;
+};
+
+static DWORD WINAPI watch(LPVOID parameter) {
+    platform_watchdog *watchdog = parameter;
+    if (WaitForSingleObject(watchdog->stopped, watchdog->milliseconds) == WAIT_TIMEOUT) {
+        watchdog->expire(watchdog->context);
+    }
+    return 0;
+}
+
+platform_watchdog *platform_watchdog_start(unsigned milliseconds, void (*expire)(void *context), void *context) {
+    platform_watchdog *watchdog = calloc(1, sizeof *watchdog);
+    if (watchdog == NULL) {
+        return NULL;
+    }
+    watchdog->milliseconds = milliseconds;
+    watchdog->expire = expire;
+    watchdog->context = context;
+    watchdog->stopped = CreateEventW(NULL, TRUE, FALSE, NULL);
+    watchdog->thread = watchdog->stopped == NULL ? NULL : CreateThread(NULL, 0, watch, watchdog, 0, NULL);
+    if (watchdog->thread == NULL) {
+        if (watchdog->stopped != NULL) {
+            CloseHandle(watchdog->stopped);
+        }
+        free(watchdog);
+        return NULL;
+    }
+    return watchdog;
+}
+
+void platform_watchdog_stop(platform_watchdog *watchdog) {
+    if (watchdog == NULL) {
+        return;
+    }
+    SetEvent(watchdog->stopped);
+    WaitForSingleObject(watchdog->thread, INFINITE);
+    CloseHandle(watchdog->thread);
+    CloseHandle(watchdog->stopped);
+    free(watchdog);
+}
+
 #else
 
 static int random_bytes(uint8_t *bytes, size_t length) {
@@ -266,6 +315,77 @@ double platform_now_nanoseconds(void) {
         return 0;
     }
     return (double)now.tv_sec * 1e9 + (double)now.tv_nsec;
+}
+
+struct platform_watchdog {
+    pthread_mutex_t lock;
+    pthread_cond_t woken;
+    pthread_t thread;
+    int stopped;
+    struct timespec deadline;
+    void (*expire)(void *context);
+    void *context;
+};
+
+static void *watch(void *parameter) {
+    platform_watchdog *watchdog = parameter;
+    int waited = 0;
+    int expired;
+    pthread_mutex_lock(&watchdog->lock);
+    while (!watchdog->stopped && waited != ETIMEDOUT) {
+        waited = pthread_cond_timedwait(&watchdog->woken, &watchdog->lock, &watchdog->deadline);
+    }
+    expired = !watchdog->stopped;
+    pthread_mutex_unlock(&watchdog->lock);
+    if (expired) {
+        watchdog->expire(watchdog->context);
+    }
+    return NULL;
+}
+
+static struct timespec deadline_after(unsigned milliseconds) {
+    struct timespec deadline;
+    clock_gettime(CLOCK_REALTIME, &deadline);
+    deadline.tv_sec += (time_t)(milliseconds / 1000);
+    deadline.tv_nsec += (long)(milliseconds % 1000) * 1000000L;
+    if (deadline.tv_nsec >= 1000000000L) {
+        deadline.tv_sec++;
+        deadline.tv_nsec -= 1000000000L;
+    }
+    return deadline;
+}
+
+platform_watchdog *platform_watchdog_start(unsigned milliseconds, void (*expire)(void *context), void *context) {
+    platform_watchdog *watchdog = calloc(1, sizeof *watchdog);
+    if (watchdog == NULL) {
+        return NULL;
+    }
+    watchdog->deadline = deadline_after(milliseconds);
+    watchdog->expire = expire;
+    watchdog->context = context;
+    pthread_mutex_init(&watchdog->lock, NULL);
+    pthread_cond_init(&watchdog->woken, NULL);
+    if (pthread_create(&watchdog->thread, NULL, watch, watchdog) != 0) {
+        pthread_cond_destroy(&watchdog->woken);
+        pthread_mutex_destroy(&watchdog->lock);
+        free(watchdog);
+        return NULL;
+    }
+    return watchdog;
+}
+
+void platform_watchdog_stop(platform_watchdog *watchdog) {
+    if (watchdog == NULL) {
+        return;
+    }
+    pthread_mutex_lock(&watchdog->lock);
+    watchdog->stopped = 1;
+    pthread_cond_signal(&watchdog->woken);
+    pthread_mutex_unlock(&watchdog->lock);
+    pthread_join(watchdog->thread, NULL);
+    pthread_cond_destroy(&watchdog->woken);
+    pthread_mutex_destroy(&watchdog->lock);
+    free(watchdog);
 }
 
 #endif

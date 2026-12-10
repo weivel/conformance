@@ -20,6 +20,7 @@
 #define CONNECT_DEADLINE_MILLISECONDS 10000u
 #define CONNECT_RETRY_MILLISECONDS 5u
 #define SERVER_EXIT_MILLISECONDS 10000u
+#define ROUND_TRIPS_DEADLINE_MILLISECONDS 60000u
 
 #define MEASURE_COUNT 3
 #define PLATFORM_COUNT 3
@@ -194,11 +195,29 @@ static int measure_connection(weivel_standard_wire_connection *connection, measu
     return usable;
 }
 
+static void interrupt_round_trips(void *connection) {
+    fprintf(stderr, "the round trips took over %u ms, so the server is taken as hung\n",
+            ROUND_TRIPS_DEADLINE_MILLISECONDS);
+    weivel_standard_wire_interrupt(connection);
+}
+
+/**
+ * Measures under a watchdog that interrupts the connection, since a read has no deadline of its own and a hung server
+ * would otherwise hang the gate, a bare CI step, for ever.
+ */
+static int measure_watched(weivel_standard_wire_connection *connection, measurement *result) {
+    platform_watchdog *watchdog =
+        platform_watchdog_start(ROUND_TRIPS_DEADLINE_MILLISECONDS, interrupt_round_trips, connection);
+    int usable = watchdog != NULL && measure_connection(connection, result);
+    platform_watchdog_stop(watchdog);
+    return usable;
+}
+
 static int measure_into(measurement *result) {
     server_process server;
     weivel_standard_wire_connection *connection = NULL;
     int usable = server_prepare(&server) && server_start(&server, serve) && connect_to(&server, &connection) &&
-                 measure_connection(connection, result);
+                 measure_watched(connection, result);
     weivel_standard_wire_connection_close(connection);
     if (!server_finish(&server, SERVER_EXIT_MILLISECONDS)) {
         fprintf(stderr, "the server did not end cleanly (exit %d)\n", server.exit_code);
@@ -231,25 +250,62 @@ static int index_of(const char *const *names, int count, const char *name) {
     return -1;
 }
 
-/** Reads `<measure> <platform> <nanoseconds>`, keeping this platform's number; 0 for any other line. */
-static int read_budget_line(const char *line, budget *read) {
-    char measure[64];
-    char platform[16];
-    char leftover[2];
-    double nanoseconds = 0;
-    int measure_at;
-    int platform_at;
-    if (sscanf(line, "%63s %15s %lf %1s", measure, platform, &nanoseconds, leftover) != 3) {
+/** Digits, then at most one `.` and more digits: no sign, exponent, hex or space. */
+static int is_plain_decimal(const char *text) {
+    const char *dot = strchr(text, '.');
+    size_t whole = strspn(text, "0123456789");
+    if (whole == 0) {
         return 0;
     }
-    measure_at = index_of(MEASURES, MEASURE_COUNT, measure);
-    platform_at = index_of(PLATFORMS, PLATFORM_COUNT, platform);
-    if (measure_at < 0 || platform_at < 0 || !isfinite(nanoseconds) || !(nanoseconds > 0) ||
+    if (dot == NULL) {
+        return text[whole] == '\0';
+    }
+    return text + whole == dot && dot[1] != '\0' && dot[1 + strspn(dot + 1, "0123456789")] == '\0';
+}
+
+/** Cuts the line's end, `\n` or `\r\n`, and splits it at single spaces into exactly three fields. */
+static int split_budget_line(char *line, char **fields) {
+    size_t length = strcspn(line, "\r\n");
+    char *space;
+    int at;
+    if (strcmp(line + length, "") != 0 && strcmp(line + length, "\n") != 0 && strcmp(line + length, "\r\n") != 0) {
+        return 0;
+    }
+    line[length] = '\0';
+    for (at = 0; at < 2; at++) {
+        fields[at] = line;
+        space = strchr(line, ' ');
+        if (space == NULL || space == line) {
+            return 0;
+        }
+        *space = '\0';
+        line = space + 1;
+    }
+    fields[2] = line;
+    return *line != '\0' && strchr(line, ' ') == NULL;
+}
+
+/**
+ * Reads `<measure> <platform> <nanoseconds>`, keeping this platform's number; 0 for any other line. The number is a
+ * plain decimal of at least 1, so a hex float or a figure that prints as 0 ns is refused rather than gated against.
+ */
+static int read_budget_line(char *line, budget *read) {
+    char *fields[3];
+    double nanoseconds;
+    int measure_at;
+    int platform_at;
+    if (!split_budget_line(line, fields) || !is_plain_decimal(fields[2])) {
+        return 0;
+    }
+    nanoseconds = strtod(fields[2], NULL);
+    measure_at = index_of(MEASURES, MEASURE_COUNT, fields[0]);
+    platform_at = index_of(PLATFORMS, PLATFORM_COUNT, fields[1]);
+    if (measure_at < 0 || platform_at < 0 || !isfinite(nanoseconds) || nanoseconds < 1 ||
         read->given[measure_at][platform_at]) {
         return 0;
     }
     read->given[measure_at][platform_at] = 1;
-    if (strcmp(platform, platform_name()) == 0) {
+    if (strcmp(fields[1], platform_name()) == 0) {
         read->nanoseconds[measure_at] = nanoseconds;
     }
     return 1;
@@ -265,8 +321,8 @@ static int read_budget_lines(FILE *file, const char *path, budget *read) {
             return 0;
         }
         if (!read_budget_line(line, read)) {
-            fprintf(stderr, "%s:%d must read <measure> <platform> <positive nanoseconds>, each measure and platform "
-                            "known and given once\n", path, number);
+            fprintf(stderr, "%s:%d must read <measure> <platform> <nanoseconds>, one space apart, the number a plain "
+                            "decimal of at least 1, each measure and platform known and given once\n", path, number);
             return 0;
         }
     }

@@ -54,6 +54,15 @@ int server_secret_from_environment(uint8_t *secret);
 
 void platform_pause(unsigned milliseconds);
 
+/** Calls `expire` on a thread of its own once `milliseconds` pass, unless stopped first. */
+typedef struct platform_watchdog platform_watchdog;
+
+/** Starts a watchdog; NULL when no thread could be started. */
+platform_watchdog *platform_watchdog_start(unsigned milliseconds, void (*expire)(void *context), void *context);
+
+/** Stops the watchdog and waits for its thread, so `expire` has returned or will never run; a no-op for NULL. */
+void platform_watchdog_stop(platform_watchdog *watchdog);
+
 /** A monotonic clock in nanoseconds; 0 when the platform answers none. */
 double platform_now_nanoseconds(void);
 
