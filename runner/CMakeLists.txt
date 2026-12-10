@@ -13,8 +13,8 @@ weivel_describe(wire_probe_library
     EXPORT WIRE_PROBE_API
     SERVICE probe SYMBOL wire_probe_description)
 weivel_describe(wire_probe_library
-    HEADERS ${PROJECT_SOURCE_DIR}/siblings/standard/include/weivel/services.h ${wire_probe_sources}/refused.h
-    PREFIX wire_refused_described_
+    HEADERS ${PROJECT_SOURCE_DIR}/siblings/standard/include/weivel/services.h ${wire_probe_sources}/kinds.h
+    PREFIX wire_kinds_described_
     EXPORT WIRE_PROBE_API
     SERVICE takes_definition SYMBOL wire_takes_definition_description
     SERVICE answers_definition SYMBOL wire_answers_definition_description

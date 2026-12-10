@@ -1,0 +1,15 @@
+{
+  "id": "wire/refuses-a-described-definition-beside-an-absent-description",
+  "op": "wire",
+  "covers": "wire",
+  "given": {
+    "contract": "carries_description",
+    "operation": "offer",
+    "part": "answers",
+    "bytes": "0100000000000000010100000000000000010000000100"
+  },
+  "then": {
+    "refused": true,
+    "path": "answer.served"
+  }
+}
