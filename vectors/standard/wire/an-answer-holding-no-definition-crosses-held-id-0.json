@@ -1,0 +1,19 @@
+{
+  "id": "wire/an-answer-holding-no-definition-crosses-held-id-0",
+  "op": "wire",
+  "covers": "wire",
+  "given": {
+    "contract": "carries_definition",
+    "operation": "borrow",
+    "part": "answers",
+    "value": {
+      "answer": {
+        "lent": null,
+        "amount": 9
+      }
+    }
+  },
+  "then": {
+    "bytes": "0000000000000000000900000000000000"
+  }
+}

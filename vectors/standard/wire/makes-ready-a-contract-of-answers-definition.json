@@ -1,0 +1,12 @@
+{
+  "id": "wire/makes-ready-a-contract-of-answers-definition",
+  "op": "wire",
+  "covers": "wire",
+  "given": {
+    "contract": "answers_definition"
+  },
+  "then": {
+    "refused": false,
+    "path": null
+  }
+}

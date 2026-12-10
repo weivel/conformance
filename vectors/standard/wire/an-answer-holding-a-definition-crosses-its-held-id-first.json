@@ -1,0 +1,24 @@
+{
+  "id": "wire/an-answer-holding-a-definition-crosses-its-held-id-first",
+  "op": "wire",
+  "covers": "wire",
+  "given": {
+    "contract": "carries_definition",
+    "operation": "borrow",
+    "part": "answers",
+    "value": {
+      "answer": {
+        "lent": {
+          "senders": 1,
+          "offers": [
+            "hear"
+          ]
+        },
+        "amount": 9
+      }
+    }
+  },
+  "then": {
+    "bytes": "010000000000000001010000000000000002000000010900000000000000"
+  }
+}

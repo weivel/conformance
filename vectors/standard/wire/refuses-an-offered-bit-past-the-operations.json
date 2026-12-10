@@ -1,0 +1,15 @@
+{
+  "id": "wire/refuses-an-offered-bit-past-the-operations",
+  "op": "wire",
+  "covers": "wire",
+  "given": {
+    "contract": "takes_definition",
+    "operation": "subscribe",
+    "part": "inputs",
+    "bytes": "07000000000000000101000000000000000200000005"
+  },
+  "then": {
+    "refused": true,
+    "path": "heard"
+  }
+}

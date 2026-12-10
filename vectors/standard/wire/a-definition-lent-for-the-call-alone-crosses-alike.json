@@ -1,0 +1,23 @@
+{
+  "id": "wire/a-definition-lent-for-the-call-alone-crosses-alike",
+  "op": "wire",
+  "covers": "wire",
+  "given": {
+    "contract": "takes_definition",
+    "operation": "visit",
+    "part": "inputs",
+    "value": {
+      "values": 2,
+      "visitor": {
+        "senders": 3,
+        "offers": [
+          "hear",
+          "wake"
+        ]
+      }
+    }
+  },
+  "then": {
+    "bytes": "02000000000000000103000000000000000200000003"
+  }
+}

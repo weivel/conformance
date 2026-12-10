@@ -1,0 +1,19 @@
+{
+  "id": "wire/a-definition-handed-back-crosses-as-the-receivers-own-id",
+  "op": "wire",
+  "covers": "wire",
+  "given": {
+    "contract": "takes_definition",
+    "operation": "subscribe",
+    "part": "inputs",
+    "value": {
+      "topic": 7,
+      "heard": {
+        "receivers": 4
+      }
+    }
+  },
+  "then": {
+    "bytes": "0700000000000000020400000000000000"
+  }
+}

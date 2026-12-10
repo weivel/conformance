@@ -1,0 +1,12 @@
+{
+  "id": "wire/makes-ready-a-contract-of-carries-definition",
+  "op": "wire",
+  "covers": "wire",
+  "given": {
+    "contract": "carries_definition"
+  },
+  "then": {
+    "refused": false,
+    "path": null
+  }
+}

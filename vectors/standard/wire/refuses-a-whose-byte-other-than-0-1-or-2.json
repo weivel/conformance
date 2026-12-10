@@ -1,0 +1,15 @@
+{
+  "id": "wire/refuses-a-whose-byte-other-than-0-1-or-2",
+  "op": "wire",
+  "covers": "wire",
+  "given": {
+    "contract": "takes_definition",
+    "operation": "subscribe",
+    "part": "inputs",
+    "bytes": "0700000000000000030100000000000000"
+  },
+  "then": {
+    "refused": true,
+    "path": "heard"
+  }
+}

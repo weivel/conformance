@@ -1,0 +1,17 @@
+{
+  "id": "wire/a-null-definition-crosses-as-whose-0",
+  "op": "wire",
+  "covers": "wire",
+  "given": {
+    "contract": "takes_definition",
+    "operation": "subscribe",
+    "part": "inputs",
+    "value": {
+      "topic": 7,
+      "heard": null
+    }
+  },
+  "then": {
+    "bytes": "070000000000000000"
+  }
+}
