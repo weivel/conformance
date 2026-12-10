@@ -1,0 +1,9 @@
+round-trip-64-median linux 51427
+round-trip-64-median windows 60250
+round-trip-64-median macos 35000
+round-trip-64-p99 linux 79017
+round-trip-64-p99 windows 107000
+round-trip-64-p99 macos 195000
+round-trip-1mib-median linux 470605
+round-trip-1mib-median windows 632750
+round-trip-1mib-median macos 540000

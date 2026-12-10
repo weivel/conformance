@@ -30,12 +30,15 @@ run with 2 rather than hanging a gate that runs as a bare CI step.
 
 `benchmarks/cross-process.txt` holds the budgets, a line `<measure> <platform> <nanoseconds>` each, the measure one
 of the three above and the platform `linux`, `windows` or `macos`, each pair once, the fields one space apart and
-the number a plain decimal of at least 1 (no sign, exponent or hex), a CRLF line end read as a line end. It is empty, so nothing gates yet:
-the budgets are set as the core's control call's were, from CI's own Release measurements, at 2.5 times the slowest
-runner's highest median, and the p99 likewise from its highest p99, and not from the S-102 spike's figures on a
-workstation. The measure test, `cross_process_measure_prints_the_statistics`, runs in every build, so CI exercises
-the server, the handshake and the echo on all three systems. The committed-budget gate test is added with the first
-lines, once CI has measured them.
+the number a plain decimal of at least 1 (no sign, exponent or hex), a CRLF line end read as a line end. The budgets are 2.5 times each platform's highest reading in CI's own Release measurements, the medians from the
+medians and the p99 from the p99, as the core's control call's were, and not the S-102 spike's figures on a workstation.
+They come from the standard's drift job of 2026-12-10 and 2026-12-11 (run 48655161918, two attempts): Linux 18.3 and
+20.6 us median, 26.7 and 31.6 us p99, 129 and 188 us for 1 MiB; Windows 24.1 and 23.6 us, 42.8 and 40.4 us, 253 and
+247 us; macOS 12.0 to 14.0 us, 52 to 78 us and 190 to 216 us (run 48663551379), measured after the transport widened
+macOS's Unix socket buffers from their 8 KiB default to 256 KiB, which took its 1 MiB from 3.1 to 3.6 ms to the
+others' level. `cross_process_measure_prints_the_statistics` runs in every build, so CI
+exercises the server, the handshake and the echo on all three systems, and `cross_process_gate_holds_the_committed_budget`
+holds the committed lines in a Release build and skips in any other.
 
 ## The language benchmark rows
 

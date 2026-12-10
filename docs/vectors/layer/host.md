@@ -5,7 +5,8 @@
 A `host` vector runs a language's host program, the program `weivel/host.h` of the standard describes, against the
 kit's stub provider `stub-host`, and judges what the provider was told. Every language ships a host program and sits
 these vectors, except Java until it has a JVM plugin context (task S-47 of weivel's records), which
-`checks/languages.txt` exempts from `host/` with a `layer-exempt` line; the runner knows
+`checks/languages.txt` exempts from `host/` with a `layer-exempt` line, and TypeScript and Rust, exempt from
+`host/wire/` until each exports and imports calls between programs (Task 4 of task S-102); the runner knows
 the op so the vectors load, with no adapter to answer it. Every host vector covers `host`, the host contract.
 
 **The library.** `stub-host` is `test/stub-host/` of the kit, the target `stub-host`: `stub-host.dll`,
@@ -88,6 +89,13 @@ is an object:
   answered as the plan's `event_queue_capacity`, how many events each subscription to `weivel.events` holds, 0 meaning
   64; absent, the plan answers 0. One other than 0, with a plan whose `size` cannot hold it, makes `start` refuse as for
   a service and method the plan cannot hold; a 0 is the default such a plan reads already, and is accepted.
+
+- `exports` and `imports`, each a list, are answered as the plan's `exports` and `imports` (`weivel/host.h`): an export
+  is `{ capabilities: [<capability id>...], endpoint: <text>, secret: <text> }`, at least one capability, and an import
+  `{ endpoint: <text>, secret: <text> }`. Each endpoint is answered as the file gives it, the endpoint of the suite's
+  platform it wrote there (see [Calls between programs](#calls-between-programs)), and each secret as the bytes of its
+  UTF-8 text, which the program judges, not the stub. A plan whose `size` cannot hold them makes `start` refuse as for
+  a service and method the plan cannot hold.
 
 A file that breaks this shape makes `start` refuse, its detail naming the member.
 
@@ -245,7 +253,9 @@ ran as a child, or ask the program it runs in process through that interface.
   registers each one, an object offering those methods, before it runs its steps. A plugin's `implements`, when it
   carries one, maps each capability id it provides to the operations its implementation offers by name, each written
   as an action is; no vector calls one. Its manifest provides those ids as capabilities, and its activation provides
-  each only at a `provide` step naming it. A step is one of:
+  each only at a `provide` step naming it. A plugin's `relay`, when it carries one, is `provides` or `consumes`: its
+  manifest provides or consumes the capability `stub-host.relay`, and a providing plugin's activation provides the
+  relay below before it runs its steps. A step is one of:
   - `{ log: <message> }`, an entry at `info` through `weivel.log`, with no fields;
   - `{ logSetting: <key> }`, the key read through `weivel.config`'s `get` and written at `info` as `<key>=<value>`: a
     text as it is, a number in the shortest form that reads back, a boolean as `true` or `false`, and `none` when the
@@ -280,11 +290,25 @@ ran as a child, or ask the program it runs in process through that interface.
   - `{ provide: <capability id> }`, which provides the plugin's `implements` of that id, an implementation offering
     those operations, through its layer, and writes at `info` through `weivel.log` `provided <capability id>` when the
     provide succeeds, or `refused <code> <subject>` when it is refused, and never throws. Only `contract-mismatch` is a
-    code a vector judges, so a language writes any other refusal in whatever form it names it.
+    code a vector judges, so a language writes any other refusal in whatever form it names it;
+  - the relay's steps, each made through the first verified implementation of `stub-host.relay` the plugin reaches,
+    which writes `relay absent` at `info` through `weivel.log` when it reaches none and makes no call:
+    `{ greet: <name> }` calls `greet`, writing `greeted <text>` on OK, `refused greet <detail>` on REFUSED, and
+    releasing the answer or the refusal; `{ count: { from: <n>, to: <n>, read?: <n> } }` calls `count`, then `next`
+    `read` times, or until the run ends when `read` is absent, writing `counted` followed by ` <value>` for each count
+    read and ` end` once `next` answered the end, and releases the run only once it read the end;
+    `{ wait: <ticket> }` calls `wait`, writing `waited <ticket> ok`, `waited <ticket> refused: <detail>`, or
+    `waited <ticket> refused` with no detail; `{ waitForTheEnd: <ticket> }` calls `wait` and writes
+    `waited <ticket> refused detail` or `waited <ticket> refused no-detail`, since the detail of a call whose
+    connection ended is each language's own; `{ waitAndCancel: <ticket> }` calls `wait` as `wait` does while another
+    thread calls `cancel` on the same ticket every 10 milliseconds until one answers `cancelled` 1, for at most 10
+    seconds, then writes `cancel reached <ticket>`, or `cancel never reached <ticket>`; and `{ awaitWithdrawn: true }`
+    writes `relay withdrawn` once the plugin reaches no implementation of `stub-host.relay`, looking every 10
+    milliseconds, or `relay still provided` after 10 seconds.
 
   A library of `stubHost`'s `libraries` may be `{ stubHostDeclaration: <file name> }` instead of a binary and a
   declaration: the suite writes it as the path of the `stub-host` library it runs and the path of that file in the
-  kit's `test/stub-host/`, so the plan loads `stub-host` a second time under another declaration. The kit ships three:
+  kit's `test/stub-host/`, so the plan loads `stub-host` a second time under another declaration. The kit ships four:
   `library-declares-log.json`, which declares `weivel.log` as `stub_host_log_definition`, a log that keeps no entry;
   `library-declares-events.json`, which declares that log under `weivel.events`, an id a program withholds; and
   `library-declares-a-contract.json`, which declares that log under `stub-host.log`, an id no plugin consumes, and
@@ -294,6 +318,12 @@ ran as a child, or ask the program it runs in process through that interface.
   `next`, which takes that handle back; and the releases `release_run` and `release_refusal`. So an implementation
   of `stub-host.tally` offers `count`, `run` and `next`.
 
+  The fourth, `library-publishes-the-relay.json`, declares no service and publishes a contract under the
+  capability `stub-host.relay`, described by `stub_host_relay_description`, which `stub-host` implements nowhere
+  either: `stub_host_relay` of `test/stub-host/stub_host_relay.h`, written by `weivel-describe`. A plugin whose `relay`
+  is `provides` provides an implementation of it, and one whose `relay` is `consumes` calls it, as
+  [Calls between programs](#calls-between-programs) states.
+
   A plugin whose `unreadableManifest` is true has its entry written as any other's but its manifest not written at its
   `manifest` path, so the program cannot read it.
 
@@ -302,6 +332,8 @@ ran as a child, or ask the program it runs in process through that interface.
   `{ steps: [{ log: "working" }, { waitFor: "stop-sent" }], answer: "done" }` logs, waits, then answers, and an action
   of `{ steps: [...] }` alone answers nothing, like `{}`;
 - `arguments` are passed to the program after the directory, so it hands `start` the directory and then these;
+- `exporter`, when given, is a second run the suite makes first, of the program that exports what this one imports, as
+  [Calls between programs](#calls-between-programs) states;
 - `stopAfter` is a record line: once `record.txt` holds it, the suite sends the program its stop request and waits for
   the run to end. A line counts once the newline after it is written. A `serve` run that refuses nothing ends no other
   way, so every such vector names one.
@@ -491,3 +523,73 @@ one's is `activated`.
   `next`, the release `release_run`, and `reset`, which the description does not list, and the provide succeeds;
 - `host/contract/a-capability-no-loaded-library-publishes-is-provided-unchecked`: the plan loads no library, so
   nothing publishes `stub-host.tally`, and `alpha`'s implementation offering `count` alone is provided.
+
+## Calls between programs
+
+A `host` vector with an `exporter` runs two programs of the language against `stub-host`, each a run as above in a
+directory of its own: the exporting program first, from the `exporter`'s `{ stubHost, plugins, arguments?, readyAfter,
+stopAfter? }`, then the program the vector witnesses, which imports from it. Its `then` holds the exporter's `record`
+and `exit`, or `exitsNonZero`, under `exporter`, beside the witnessed program's own.
+
+- The suite starts the program it witnesses only once the exporter's record holds its `readyAfter` line. It sends the
+  exporter its stop request once the exporter's record holds its own `stopAfter` line, when it names one, and otherwise
+  once the witnessed program ended, and waits for the exporter to end before it witnesses either. The bound of 30
+  seconds holds each of those waits.
+- Each run loads a `stub-host` of its own, since the stub keeps one run open at a time: a child process does so by
+  itself, and in one process the suite runs the exporter against a copy of the library and its `library.json` at
+  another path, kept loaded as `stub-host` is.
+- An `endpoint` of `stubHost`'s `exports` and `imports` is a name, lowercase letters, digits and hyphens, and the suite
+  writes in its place, in both runs alike, an endpoint of its platform unique to the vector's run: on Windows a local
+  pipe name, `\\.\pipe\` then a name of its own; on Linux and macOS the socket path `<directory>/<name>` in a
+  directory it makes for the run, of the user's alone and short enough for a socket's path, as `mkdtemp` makes
+  `/tmp/weivel-kit-XXXXXX`, and removes once both programs ended.
+
+**The relay.** An implementation of `stub-host.relay` answers as follows, so every language's plugin answers alike; the
+plugin's name is its manifest's import name:
+
+- `greet` answers the greeting `hello <name> from <plugin>`, or, for the empty name, REFUSED with the detail
+  `<plugin> greets no one nameless`;
+- `count`, which the contract marks blocking, answers a run of the counts from `from` up to, and not including, `to`;
+  `next` answers the next of them with `ended` 0, and 0 with `ended` 1 once none is left; `release_run` writes
+  `released run <from> <to>` at `info` through the plugin's `weivel.log`;
+- `wait` writes `waiting <ticket>` the same way before the wait is in flight, then waits until a `cancel` of the ticket
+  reaches it, and answers REFUSED with the detail `ticket <ticket> was cancelled`; until the plugin is deactivated,
+  `the provider stopped`; or for at most 10 seconds, `ticket <ticket> was never cancelled`;
+- `cancel` answers `cancelled` 1 when a wait on the ticket is in flight, ending it and writing `cancelled <ticket>` once
+  it has, and 0, ending nothing, otherwise;
+- each release frees what it is handed, and a refusal's `fix` is the implementation's own.
+
+**What crosses** between the two programs, the list, a call's and a release's payload and an answer, is the wire's,
+defined in the standard's `docs/wire.md` ("The frames between two host programs") beside the frame and the codec, so
+every language's export and import write and read it alike.
+
+An import waits at most five seconds for the list, refuses one of another wire version, and imports no entry whose
+contract no library it loaded publishes, or whose fingerprint differs from that library's; an import refused, broken
+or not listed in time is left out, and the run goes on. It stands one mirror plugin for each provider the list names, with
+that provider's import name and identity, providing each capability the list names for it, and each operation of a
+mirror blocks until its answer comes. When the connection ends it fails every call still waiting as its binding fails
+a call, REFUSED with a detail for an operation taking a refusal, and releases every mirror, so its holders hear it
+revoked. An export serves only what its plan exports, never a mirror; makes each operation the description lists as
+blocking on a thread of its own, and each other one, a release or `cancel` among them, as it reads it, so a `cancel`
+reaches a call in flight; releases every handle a connection holds when the connection ends; and never calls into a
+provider whose plugin is no longer active, dropping what such a provider answers without its release.
+
+## The `host/wire/` vectors
+
+Each runs `alpha`, whose `relay` is `provides`, in the exporting program, which exports `stub-host.relay` at the
+endpoint `relay` and is ready once its record holds `tick 1 first`, and `beta`, whose `relay` is `consumes`, in the
+program witnessed, which imports from that endpoint; both load `stub-host` under `library-publishes-the-relay.json`, and
+both hold the same secret but in the last vector.
+
+- `host/wire/a-mirror-provider-answers`: `beta` greets `beta` and is greeted `hello beta from alpha`, then greets no one
+  and is refused with `alpha`'s detail, so an answered struct and a refusal both cross;
+- `host/wire/a-stream-is-read-to-its-end`: `beta` reads the counts from 1 to 4 to their end and releases the run, which
+  `alpha` hears released;
+- `host/wire/a-cancel-reaches-a-blocking-call-in-flight`: `beta` waits on ticket 7 while it cancels the ticket from
+  another thread, and the cancel reaches the wait in flight, which answers it was cancelled;
+- `host/wire/the-provider-closing-fails-a-pending-call-and-withdraws-the-mirror`: `beta` waits on ticket 9, the exporter
+  is stopped once `alpha` writes `waiting 9`, and the wait fails with a detail, after which `beta` reaches no relay;
+- `host/wire/a-dropped-connection-releases-its-handles`: `beta` reads one count of a run and keeps the run, and `alpha`
+  hears it released once the program `beta` ran in ended;
+- `host/wire/a-wrong-secret-imports-nothing`: the import's secret is not the export's, so the program witnessed imports
+  nothing and `beta` reaches no relay.
