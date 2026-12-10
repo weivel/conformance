@@ -34,9 +34,9 @@ the number a plain decimal of at least 1 (no sign, exponent or hex), a CRLF line
 medians and the p99 from the p99, as the core's control call's were, and not the S-102 spike's figures on a workstation.
 They come from the standard's drift job of 2026-12-10 and 2026-12-11 (run 48655161918, two attempts): Linux 18.3 and
 20.6 us median, 26.7 and 31.6 us p99, 129 and 188 us for 1 MiB; Windows 24.1 and 23.6 us, 42.8 and 40.4 us, 253 and
-247 us; macOS, measured once since its runner was not acquired the first time, 18.0 us, 167 us and 3.6 ms. macOS's
-1 MiB is 14 to 28 times the others', which points at its small default Unix socket buffers and is a defect to fix
-rather than a cost to keep (S-102). `cross_process_measure_prints_the_statistics` runs in every build, so CI
+247 us; macOS 12.0 to 14.0 us, 52 to 78 us and 190 to 216 us (run 48663551379), measured after the transport widened
+macOS's Unix socket buffers from their 8 KiB default to 256 KiB, which took its 1 MiB from 3.1 to 3.6 ms to the
+others' level. `cross_process_measure_prints_the_statistics` runs in every build, so CI
 exercises the server, the handshake and the echo on all three systems, and `cross_process_gate_holds_the_committed_budget`
 holds the committed lines in a Release build and skips in any other.
 
