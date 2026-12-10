@@ -1,0 +1,15 @@
+{
+  "id": "wire/decodes-a-handle-answer-and-encodes-it-again",
+  "op": "wire",
+  "covers": "wire",
+  "given": {
+    "contract": "probe",
+    "operation": "open",
+    "part": "answers",
+    "bytes": "2a00000000000000"
+  },
+  "then": {
+    "bytes": "2a00000000000000",
+    "refused": false
+  }
+}

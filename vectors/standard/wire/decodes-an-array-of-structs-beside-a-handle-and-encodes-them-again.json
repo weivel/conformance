@@ -1,0 +1,15 @@
+{
+  "id": "wire/decodes-an-array-of-structs-beside-a-handle-and-encodes-them-again",
+  "op": "wire",
+  "covers": "wire",
+  "given": {
+    "contract": "probe",
+    "operation": "step",
+    "part": "inputs",
+    "bytes": "070000000000000001000000010100000070feffffffffffffff000000000000d03f"
+  },
+  "then": {
+    "bytes": "070000000000000001000000010100000070feffffffffffffff000000000000d03f",
+    "refused": false
+  }
+}
