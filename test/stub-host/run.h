@@ -109,7 +109,10 @@ typedef struct stub_run {
     size_t malformed_tick;
     /** The plan's `event_queue_capacity`, 0 for the program's default. */
     uint32_t event_queue_capacity;
-    /** 1 when the file gives `eventQueueCapacity`, which a plan that cannot hold it makes `start` refuse. */
+    /**
+     * 1 when the file gives `eventQueueCapacity` other than 0, which a plan that cannot hold it makes `start` refuse;
+     * a 0 is the default such a plan already reads.
+     */
     int event_queue_capacity_given;
 } stub_run;
 

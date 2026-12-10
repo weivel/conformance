@@ -263,12 +263,21 @@ static void a_run_answers_its_event_queue_capacity(void) {
     CHECK(start_in_work(&plan, NULL) == WEIVEL_STATUS_OK);
     CHECK(plan.event_queue_capacity == 0);
     host()->release_plan(host()->context, &plan);
+    write_run("{\"mode\":\"serve\",\"plugins\":[],\"eventQueueCapacity\":65536}");
+    CHECK(start_in_work(&plan, NULL) == WEIVEL_STATUS_OK);
+    CHECK(plan.event_queue_capacity == 65536);
+    host()->release_plan(host()->context, &plan);
     start_older(&older, older_size);
-    write_run("{\"mode\":\"serve\",\"plugins\":[],\"eventQueueCapacity\":0}");
+    write_run("{\"mode\":\"serve\",\"plugins\":[],\"eventQueueCapacity\":2}");
     CHECK(start_in_work(&older.plan, &refusal) == WEIVEL_STATUS_REFUSED);
     CHECK(is_untouched(&older, older_size));
     CHECK(refusal.detail != NULL && strstr(refusal.detail, "too old") != NULL);
     host()->release_refusal(host()->context, &refusal);
+    start_older(&older, older_size);
+    write_run("{\"mode\":\"serve\",\"plugins\":[],\"eventQueueCapacity\":0}");
+    CHECK(start_in_work(&older.plan, NULL) == WEIVEL_STATUS_OK);
+    CHECK(is_untouched(&older, older_size));
+    host()->release_plan(host()->context, &older.plan);
 }
 
 static void check_start_refused(const char *json, const char *needle) {
@@ -304,6 +313,10 @@ static void a_run_file_that_breaks_its_shape_refuses_start(void) {
     check_start_refused("{\"mode\":\"serve\",\"plugins\":[],\"refuse\":{\"tick\":0}}", "refuse.tick");
     check_start_refused("{\"mode\":\"serve\",\"plugins\":[],\"malformedTick\":0}", "malformedTick");
     check_start_refused("{\"mode\":\"serve\",\"plugins\":[],\"eventQueueCapacity\":-1}", "eventQueueCapacity");
+    check_start_refused("{\"mode\":\"serve\",\"plugins\":[],\"eventQueueCapacity\":65537}", "eventQueueCapacity");
+    check_start_refused("{\"mode\":\"serve\",\"plugins\":[],\"eventQueueCapacity\":4294967296}",
+                        "eventQueueCapacity");
+    check_start_refused("{\"mode\":\"serve\",\"plugins\":[],\"eventQueueCapacity\":2.5}", "eventQueueCapacity");
     check_start_refused("{\"mode\":\"serve\",\"plugins\":[],\"eventQueueCapacity\":\"2\"}", "eventQueueCapacity");
     check_start_refused("{\"mode\":\"serve\",\"plugins\":[],\"malformedTick\":\"1\"}", "malformedTick");
     check_start_refused("{\"mode\":\"action\",\"plugins\":[{\"name\":\"alpha\",\"directory\":\"a\",\"manifest\":\"m\","
