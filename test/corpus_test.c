@@ -16,7 +16,7 @@ static const pinned_count PINNED[] = {
     {"core/resolve", 6},    {"core/revoke", 2},        {"core/scope", 2},
     {"core/want", 3},       {"core/reach", 16},        {"core/unbound", 3},
     {"core/carry", 1},      {"core/consume", 16},      {"standard/identity", 19},
-    {"standard/validate", 43}, {"standard/library", 18}, {"layer/consume", 2},
+    {"standard/validate", 43}, {"standard/library", 18}, {"standard/wire", 28}, {"layer/consume", 2},
     {"layer/want", 4},      {"layer/lifecycle", 6},    {"layer/library", 14},
     {"layer/description", 6}, {"layer/description/binding", 24},
     {"layer/host", 50},     {"layer/host/contract", 6}, {"layer/host/events", 16},
@@ -25,7 +25,7 @@ static const pinned_count PINNED[] = {
 static const char *const SECTIONS[] = {"12.1",         "12.2",         "12.3",         "12.4",
                                        "12.5",         "12.6",         "invariant-11", "invariant-12",
                                        "invariant-14", "invariant-4",  "invariant-8",
-                                       "host"};
+                                       "host",         "wire"};
 
 static int load_fixture(const char *name, corpus *loaded, char *error) {
     char path[512];
@@ -110,7 +110,7 @@ static void asks_about_every_op_the_kit_knows(void) {
     static const char *const OPS[] = {"supports", "boot",    "order",    "resolve", "revoke",
                                       "scope",    "want",    "reach",    "unbound", "carry",
                                       "consume",  "identity", "validate", "library",
-                                      "lifecycle", "description", "host"};
+                                      "wire",     "lifecycle", "description", "host"};
     corpus loaded;
     char error[ERROR_CAPACITY];
     size_t at;
@@ -266,6 +266,8 @@ static void admits_every_invariant_the_model_states_and_no_other(void) {
     CHECK(!covers_is_valid("12.10"));
     CHECK(covers_is_valid("host"));
     CHECK(!covers_is_valid("hosts"));
+    CHECK(covers_is_valid("wire"));
+    CHECK(!covers_is_valid("wires"));
 }
 
 static void reads_the_tier_from_the_directory(void) {

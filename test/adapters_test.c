@@ -520,6 +520,44 @@ static void answers_nothing_for_a_library_without_a_declaration(void) {
     CHECK(answers_nothing(adapter_library, "{\"declaration\":{\"version\":1.5}}"));
 }
 
+#define WIRE_SCALARS "\"contract\":\"probe\",\"operation\":\"scalars\",\"part\":\"inputs\","
+#define WIRE_SCALAR_BYTES "01000000ffffffffffffffff0000000000000080000000000000e03f0300000000000000"
+
+static void answers_a_contract_that_crosses_as_not_refused(void) {
+    weivel_json_value *answer = answer_of(adapter_wire, "{\"contract\":\"probe\"}");
+    CHECK(flag_at(answer, "refused") == 0);
+    CHECK(is_null_at(answer, "path"));
+    weivel_json_free(answer);
+}
+
+static void answers_bytes_a_decode_reads_as_not_refused(void) {
+    weivel_json_value *answer = answer_of(adapter_wire, "{" WIRE_SCALARS "\"bytes\":\"" WIRE_SCALAR_BYTES "\"}");
+    CHECK(flag_at(answer, "refused") == 0);
+    CHECK(is_null_at(answer, "path"));
+    weivel_json_free(answer);
+}
+
+static void answers_the_encoding_a_decode_reads_back(void) {
+    weivel_json_value *answer = answer_of(
+        adapter_wire, "{" WIRE_SCALARS "\"value\":{\"flags\":1,\"big\":\"18446744073709551615\","
+                      "\"delta\":\"-9223372036854775808\",\"ratio\":0.5,\"amount\":3}}");
+    check_text(text_at(answer, "bytes"), WIRE_SCALAR_BYTES, "encoded scalars");
+    CHECK(weivel_json_object_get(answer, "again") == NULL);
+    CHECK(flag_at(answer, "refused") == 0);
+    weivel_json_free(answer);
+}
+
+static void answers_nothing_for_a_wire_question_it_cannot_read(void) {
+    CHECK(answers_nothing(adapter_wire, "{}"));
+    CHECK(answers_nothing(adapter_wire, "{\"contract\":\"listener\"}"));
+    CHECK(answers_nothing(adapter_wire, "{\"contract\":\"probe\",\"operation\":\"absent\",\"part\":\"inputs\","
+                                        "\"bytes\":\"\"}"));
+    CHECK(answers_nothing(adapter_wire, "{\"contract\":\"probe\",\"operation\":\"scalars\",\"part\":\"both\","
+                                        "\"bytes\":\"\"}"));
+    CHECK(answers_nothing(adapter_wire, "{" WIRE_SCALARS "\"bytes\":\"0A\"}"));
+    CHECK(answers_nothing(adapter_wire, "{" WIRE_SCALARS "\"bytes\":\"0a0\"}"));
+}
+
 int main(void) {
     names_every_refusal_code_as_the_header_spells_it();
     answers_the_api_axis_when_only_the_floor_refuses();
@@ -555,5 +593,9 @@ int main(void) {
     answers_a_refused_declaration_by_its_path();
     answers_the_contracts_a_declaration_publishes();
     answers_nothing_for_a_library_without_a_declaration();
+    answers_a_contract_that_crosses_as_not_refused();
+    answers_bytes_a_decode_reads_as_not_refused();
+    answers_the_encoding_a_decode_reads_back();
+    answers_nothing_for_a_wire_question_it_cannot_read();
     return check_summary("adapters_test");
 }

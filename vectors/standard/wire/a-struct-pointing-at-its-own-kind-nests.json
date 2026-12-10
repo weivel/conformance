@@ -1,0 +1,24 @@
+{
+  "id": "wire/a-struct-pointing-at-its-own-kind-nests",
+  "op": "wire",
+  "covers": "wire",
+  "given": {
+    "contract": "probe",
+    "operation": "outline",
+    "part": "inputs",
+    "value": {
+      "node": {
+        "label": "r",
+        "depth": 1,
+        "next": {
+          "label": null,
+          "depth": 2
+        },
+        "content": []
+      }
+    }
+  },
+  "then": {
+    "bytes": "0101010000007201000000010002000000000000000000000000"
+  }
+}

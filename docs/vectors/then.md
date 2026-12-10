@@ -16,4 +16,8 @@ identically. Each key of `then` is compared against the same key of the answer:
 | `{"present": true}` | the key is present and not null |
 | anything else | deep equality |
 
+What each op answers, and so which keys its `then` can name, is in [the ops](../runner/ops.md). Text is compared
+exactly, so bytes a vector asserts, as `wire`'s `bytes`, are written as the answer writes them: lowercase hex with
+nothing between the digits.
+
 A key absent from `then` asserts nothing, and a `then` with no key at all, or `present: false` or `absent: false`, is refused when the corpus loads.
