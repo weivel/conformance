@@ -1,0 +1,15 @@
+{
+  "id": "wire/decodes-scalars-and-encodes-them-again",
+  "op": "wire",
+  "covers": "wire",
+  "given": {
+    "contract": "probe",
+    "operation": "scalars",
+    "part": "inputs",
+    "bytes": "01000000ffffffffffffffff0000000000000080000000000000e03f0300000000000000"
+  },
+  "then": {
+    "bytes": "01000000ffffffffffffffff0000000000000080000000000000e03f0300000000000000",
+    "refused": false
+  }
+}

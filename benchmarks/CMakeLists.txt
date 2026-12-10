@@ -8,26 +8,75 @@ endif()
 set(benchmark_fixtures ${PROJECT_SOURCE_DIR}/test/fixtures/benchmark)
 set(benchmark_script ${PROJECT_SOURCE_DIR}/test/benchmark_test.cmake)
 
-function(benchmark_test name expected_exit mode budget)
+function(benchmark_test name program expected_exit mode budget)
     add_test(NAME ${name}
-        COMMAND ${CMAKE_COMMAND} -DPROGRAM=$<TARGET_FILE:weivel-benchmark-control-call> -DMODE=${mode}
+        COMMAND ${CMAKE_COMMAND} -DPROGRAM=$<TARGET_FILE:${program}> -DMODE=${mode}
             -DBUDGET=${budget} -DEXPECTED_EXIT=${expected_exit} -DCONFIG=$<CONFIG> ${ARGN}
             -P ${benchmark_script})
     set_tests_properties(${name} PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
 endfunction()
 
-benchmark_test(benchmark_measure_prints_the_statistics 0 measure "" -DMUST_MATCH=median_nanoseconds)
-benchmark_test(benchmark_gate_exits_over_budget 1 gate ${benchmark_fixtures}/one-nanosecond.txt)
-benchmark_test(benchmark_gate_refuses_a_missing_budget 2 gate ${benchmark_fixtures}/no-such-budget.txt)
+benchmark_test(benchmark_measure_prints_the_statistics weivel-benchmark-control-call 0 measure "" -DMUST_MATCH=median_nanoseconds)
+benchmark_test(benchmark_gate_exits_over_budget weivel-benchmark-control-call 1 gate ${benchmark_fixtures}/one-nanosecond.txt)
+benchmark_test(benchmark_gate_refuses_a_missing_budget weivel-benchmark-control-call 2 gate ${benchmark_fixtures}/no-such-budget.txt)
 foreach(fixture not-a-number wrong-key trailing-junk empty infinite)
-    benchmark_test(benchmark_gate_refuses_a_budget_that_is_${fixture} 2 gate ${benchmark_fixtures}/${fixture}.txt)
+    benchmark_test(benchmark_gate_refuses_a_budget_that_is_${fixture} weivel-benchmark-control-call 2 gate ${benchmark_fixtures}/${fixture}.txt)
 endforeach()
-benchmark_test(benchmark_gate_holds_the_committed_budget 0 gate ${CMAKE_CURRENT_SOURCE_DIR}/budget.txt
+benchmark_test(benchmark_gate_holds_the_committed_budget weivel-benchmark-control-call 0 gate ${CMAKE_CURRENT_SOURCE_DIR}/budget.txt
     -DRELEASE_ONLY=ON)
 set_tests_properties(benchmark_gate_holds_the_committed_budget PROPERTIES LABELS release-benchmark)
 
+add_executable(weivel-benchmark-cross-process cross_process.c cross_process_platform.c)
+target_link_libraries(weivel-benchmark-cross-process PRIVATE weivel_standard)
+if(NOT WIN32)
+    target_link_libraries(weivel-benchmark-cross-process PRIVATE ${CMAKE_THREAD_LIBS_INIT})
+endif()
+conformance_strict_warnings(weivel-benchmark-cross-process)
+target_compile_definitions(weivel-benchmark-cross-process PRIVATE _CRT_SECURE_NO_WARNINGS)
+if(NOT MSVC)
+    target_link_libraries(weivel-benchmark-cross-process PRIVATE m)
+endif()
+
+set(cross_process_fixtures ${PROJECT_SOURCE_DIR}/test/fixtures/cross-process)
+benchmark_test(cross_process_measure_prints_the_statistics weivel-benchmark-cross-process 0 measure ""
+    -DMUST_MATCH=round-trip-1mib-median)
+benchmark_test(cross_process_gate_exits_over_budget weivel-benchmark-cross-process 1 gate
+    ${cross_process_fixtures}/one-nanosecond.txt)
+benchmark_test(cross_process_gate_refuses_a_missing_budget weivel-benchmark-cross-process 2 gate
+    ${cross_process_fixtures}/no-such-budget.txt -DMUST_MATCH=cannot.be.opened)
+benchmark_test(cross_process_gate_refuses_a_budget_that_is_empty weivel-benchmark-cross-process 2 gate
+    ${cross_process_fixtures}/empty.txt -DMUST_MATCH=holds.no.line)
+foreach(fixture not-a-number zero infinite unknown-measure unknown-platform extra-field repeated hexadecimal
+        exponent below-one leading-space trailing-space double-space)
+    benchmark_test(cross_process_gate_refuses_a_budget_that_is_${fixture} weivel-benchmark-cross-process 2 gate
+        ${cross_process_fixtures}/${fixture}.txt -DMUST_MATCH=must.read)
+endforeach()
+if(WIN32)
+    set(another_platform linux)
+else()
+    set(another_platform windows)
+endif()
+set(another_platform_budget ${CMAKE_CURRENT_BINARY_DIR}/cross-process-another-platform.txt)
+file(WRITE ${another_platform_budget}
+    "round-trip-64-median ${another_platform} 1000000\n"
+    "round-trip-64-p99 ${another_platform} 1000000\n"
+    "round-trip-1mib-median ${another_platform} 1000000\n")
+benchmark_test(cross_process_gate_refuses_a_budget_without_this_platform weivel-benchmark-cross-process 2 gate
+    ${another_platform_budget} -DMUST_MATCH=holds.no.line)
+set(crlf_budget ${CMAKE_CURRENT_BINARY_DIR}/cross-process-crlf.txt)
+set(crlf_lines)
+foreach(platform linux windows macos)
+    foreach(measure round-trip-64-median round-trip-64-p99 round-trip-1mib-median)
+        string(APPEND crlf_lines "${measure} ${platform} 60000000000\r\n")
+    endforeach()
+endforeach()
+file(WRITE ${crlf_budget} "${crlf_lines}")
+benchmark_test(cross_process_gate_reads_a_budget_with_crlf_line_ends weivel-benchmark-cross-process 0 gate
+    ${crlf_budget} -DMUST_MATCH=budget.round-trip-1mib-median)
+
 file(GLOB language_budgets CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/*.txt)
-list(REMOVE_ITEM language_budgets ${CMAKE_CURRENT_SOURCE_DIR}/budget.txt ${CMAKE_CURRENT_SOURCE_DIR}/CMakeLists.txt)
+list(REMOVE_ITEM language_budgets ${CMAKE_CURRENT_SOURCE_DIR}/budget.txt ${CMAKE_CURRENT_SOURCE_DIR}/cross-process.txt
+    ${CMAKE_CURRENT_SOURCE_DIR}/CMakeLists.txt)
 foreach(language_budget IN LISTS language_budgets)
     get_filename_component(language ${language_budget} NAME_WE)
     add_test(NAME language_budget_of_${language}_is_well_formed

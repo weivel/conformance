@@ -1,0 +1,22 @@
+{
+  "id": "wire/scalar-answers-cross-in-order",
+  "op": "wire",
+  "covers": "wire",
+  "given": {
+    "contract": "probe",
+    "operation": "scalars",
+    "part": "answers",
+    "value": {
+      "inverted": 4294967294,
+      "doubled": 2,
+      "negated": -1,
+      "half": {
+        "bits": "8000000000000000"
+      },
+      "grown": 1
+    }
+  },
+  "then": {
+    "bytes": "feffffff0200000000000000ffffffffffffffff00000000000000800100000000000000"
+  }
+}
