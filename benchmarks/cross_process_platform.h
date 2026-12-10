@@ -5,6 +5,7 @@
 #include <stdint.h>
 
 #define SERVER_ENDPOINT_CAPACITY 512
+#define SERVER_DIRECTORY_CAPACITY (SERVER_ENDPOINT_CAPACITY - 8)
 #define SERVER_SECRET_BYTES 32
 
 /** The environment variable a Windows server reads its session's secret from, as hex. */
@@ -22,7 +23,7 @@ typedef int (*server_serve)(const char *endpoint, const uint8_t *secret);
  */
 typedef struct {
     char endpoint[SERVER_ENDPOINT_CAPACITY];
-    char directory[SERVER_ENDPOINT_CAPACITY];
+    char directory[SERVER_DIRECTORY_CAPACITY];
     uint8_t secret[SERVER_SECRET_BYTES];
     intptr_t process;
     int started;
