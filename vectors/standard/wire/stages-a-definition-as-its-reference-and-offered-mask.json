@@ -1,0 +1,18 @@
+{
+  "id": "wire/stages-a-definition-as-its-reference-and-offered-mask",
+  "op": "wire",
+  "covers": "wire",
+  "given": {
+    "contract": "takes_definition",
+    "operation": "subscribe",
+    "part": "inputs",
+    "bytes": "07000000000000000101000000000000000200000001",
+    "staged": "070000000000000001000000000000000200000001"
+  },
+  "then": {
+    "staged": "070000000000000001000000000000000200000001",
+    "bytes": "07000000000000000101000000000000000200000001",
+    "refused": false,
+    "path": null
+  }
+}

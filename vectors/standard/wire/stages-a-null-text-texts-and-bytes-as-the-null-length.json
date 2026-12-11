@@ -1,0 +1,18 @@
+{
+  "id": "wire/stages-a-null-text-texts-and-bytes-as-the-null-length",
+  "op": "wire",
+  "covers": "wire",
+  "given": {
+    "contract": "probe",
+    "operation": "find",
+    "part": "inputs",
+    "bytes": "000000",
+    "staged": "ffffffffffffffffffffffff"
+  },
+  "then": {
+    "staged": "ffffffffffffffffffffffff",
+    "bytes": "000000",
+    "refused": false,
+    "path": null
+  }
+}

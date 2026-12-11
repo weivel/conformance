@@ -1,0 +1,18 @@
+{
+  "id": "wire/refuses-staged-bytes-after-the-part",
+  "op": "wire",
+  "covers": "wire",
+  "given": {
+    "contract": "probe",
+    "operation": "scalars",
+    "part": "inputs",
+    "bytes": "0f0000001500000000000000fbffffffffffffff0000000000000c400900000000000000",
+    "staged": "0f0000001500000000000000fbffffffffffffff0000000000000c40090000000000000000"
+  },
+  "then": {
+    "staged": "0f0000001500000000000000fbffffffffffffff0000000000000c400900000000000000",
+    "bytes": null,
+    "refused": true,
+    "path": ""
+  }
+}
