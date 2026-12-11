@@ -199,6 +199,122 @@ static int answer_decode(arena *owner, const weivel_standard_description *descri
     return answered;
 }
 
+/* The staged form a binding's values cross the engine in, paired with the wire's bytes. */
+
+/** The contracts a staged DESCRIPTION reference names, the reference being the position in this list plus one. */
+static const char *const STAGED_CONTRACTS[] = {"probe",           "takes_definition",    "answers_definition",
+                                               "carries_definition", "carries_description", "ninefold"};
+
+#define STAGED_CONTRACT_COUNT (sizeof STAGED_CONTRACTS / sizeof STAGED_CONTRACTS[0])
+
+static int same_contract(const weivel_standard_description *one, const weivel_standard_description *other) {
+    uint8_t first[WEIVEL_STANDARD_WIRE_FINGERPRINT_BYTES];
+    uint8_t second[WEIVEL_STANDARD_WIRE_FINGERPRINT_BYTES];
+    return one == other || (weivel_standard_wire_fingerprint(one, first, NULL) == WEIVEL_STATUS_OK &&
+                            weivel_standard_wire_fingerprint(other, second, NULL) == WEIVEL_STATUS_OK &&
+                            memcmp(first, second, sizeof first) == 0);
+}
+
+static weivel_status identify_staged_description(void *context, const weivel_standard_description *description,
+                                                 uint64_t *reference) {
+    size_t at;
+    (void)context;
+    for (at = 0; at < STAGED_CONTRACT_COUNT; at++) {
+        if (same_contract(description, wire_contract_named(STAGED_CONTRACTS[at]))) {
+            *reference = at + 1;
+            return WEIVEL_STATUS_OK;
+        }
+    }
+    return WEIVEL_STATUS_REFUSED;
+}
+
+static weivel_status find_staged_description(void *context, uint64_t reference,
+                                             const weivel_standard_description **description) {
+    (void)context;
+    if (reference == 0 || reference > STAGED_CONTRACT_COUNT) {
+        return WEIVEL_STATUS_REFUSED;
+    }
+    *description = wire_contract_named(STAGED_CONTRACTS[reference - 1]);
+    return WEIVEL_STATUS_OK;
+}
+
+/** A handle and a definition are staged under the id they cross with, so one table serves both forms. */
+static weivel_standard_wire_staged_references staged_references(void) {
+    weivel_standard_wire_staged_references references;
+    memset(&references, 0, sizeof references);
+    references.size = (uint32_t)sizeof references;
+    references.handles = &crossing_handles;
+    references.identify_description = identify_staged_description;
+    references.find_description = find_staged_description;
+    return references;
+}
+
+static void answer_hex_or_null(answer_writer *answer, const char *key, const char *hex) {
+    answer_key(answer, key);
+    if (hex == NULL) {
+        answer_null(answer);
+    } else {
+        answer_string(answer, hex);
+    }
+}
+
+/** The hex of a converted part, or NULL when the conversion refused it; 0 when it could not be answered at all. */
+static int converted(arena *owner, weivel_status status, const weivel_standard_wire_buffer *buffer, const char **hex) {
+    *hex = NULL;
+    if (status == WEIVEL_STATUS_MALFORMED) {
+        return 1;
+    }
+    if (status != WEIVEL_STATUS_OK) {
+        return 0;
+    }
+    *hex = buffer->length == 0 ? "" : wire_hex_of(owner, buffer->bytes, buffer->length);
+    return *hex != NULL;
+}
+
+/**
+ * Stages `bytes` and unstages `staged`, each direction from a fresh table, since a stage frees the definitions and
+ * descriptions it decoded before it answers.
+ */
+static int answer_stage(arena *owner, const weivel_standard_wire_contract *contract, size_t operation,
+                        weivel_standard_wire_part part, const weivel_json_value *given, answer_writer *answer) {
+    weivel_standard_wire_staged_references references = staged_references();
+    weivel_standard_refusal refusal = WEIVEL_INIT(weivel_standard_refusal);
+    weivel_standard_wire_buffer staged = WEIVEL_INIT(weivel_standard_wire_buffer);
+    weivel_standard_wire_buffer wire = WEIVEL_INIT(weivel_standard_wire_buffer);
+    uint8_t *bytes = NULL;
+    uint8_t *staged_bytes = NULL;
+    size_t length = 0;
+    size_t staged_length = 0;
+    const char *staged_hex = NULL;
+    const char *wire_hex = NULL;
+    int answered = wire_bytes_of_hex(owner, text_given(given, "bytes"), &bytes, &length) &&
+                   wire_bytes_of_hex(owner, text_given(given, "staged"), &staged_bytes, &staged_length);
+    answered = answered && converted(owner,
+                                     weivel_standard_wire_stage(contract, operation, part, bytes, length,
+                                                                &crossing_handles, &references, NULL, &staged,
+                                                                &refusal),
+                                     &staged, &staged_hex);
+    wire_crossings_begin(&crossings, owner);
+    answered = answered && converted(owner,
+                                     weivel_standard_wire_unstage(contract, operation, part, staged_bytes,
+                                                                  staged_length, &references, &crossing_handles, NULL,
+                                                                  &wire, refusal.path == NULL ? &refusal : NULL),
+                                     &wire, &wire_hex);
+    if (answered) {
+        answer_begin_object(answer);
+        answer_hex_or_null(answer, "staged", staged_hex);
+        answer_hex_or_null(answer, "bytes", wire_hex);
+        answer_key(answer, "refused");
+        answer_bool(answer, refusal.path != NULL);
+        answer_hex_or_null(answer, "path", refusal.path);
+        answer_end_object(answer);
+    }
+    weivel_standard_wire_buffer_release(&staged);
+    weivel_standard_wire_buffer_release(&wire);
+    weivel_standard_refusal_release(&refusal);
+    return answered;
+}
+
 static int answer_call(arena *owner, const weivel_standard_description *description,
                        const weivel_standard_wire_contract *contract, const weivel_json_value *given,
                        answer_writer *answer) {
@@ -210,6 +326,9 @@ static int answer_call(arena *owner, const weivel_standard_description *descript
     }
     if (value != NULL) {
         return answer_encode(owner, description, contract, operation, part, value, answer);
+    }
+    if (weivel_json_object_get(given, "staged") != NULL) {
+        return answer_stage(owner, contract, operation, part, given, answer);
     }
     return answer_decode(owner, description, contract, operation, part, text_given(given, "bytes"), answer);
 }
@@ -276,12 +395,13 @@ static int seed_table(const weivel_json_value *table) {
     return 1;
 }
 
-typedef enum { WIRE_ENCODE, WIRE_DECODE, WIRE_CONTRACT, WIRE_FINGERPRINT } wire_question;
+typedef enum { WIRE_ENCODE, WIRE_DECODE, WIRE_STAGE, WIRE_CONTRACT, WIRE_FINGERPRINT } wire_question;
 
 /** The keys a `given` may hold for its question; any other key, or `value` beside `bytes`, makes it no question. */
 static int holds_only(const weivel_json_value *given, wire_question question) {
-    static const char *const KEYS[] = {"contract", "operation", "part", "value", "bytes", "table", "fingerprint"};
-    int calls = question == WIRE_ENCODE || question == WIRE_DECODE;
+    static const char *const KEYS[] = {"contract", "operation", "part",       "value",
+                                       "bytes",    "table",     "fingerprint", "staged"};
+    int calls = question == WIRE_ENCODE || question == WIRE_DECODE || question == WIRE_STAGE;
     size_t key;
     for (key = 0; key < weivel_json_object_size(given); key++) {
         const char *name = weivel_json_object_key_at(given, key);
@@ -290,7 +410,8 @@ static int holds_only(const weivel_json_value *given, wire_question question) {
                                         strcmp(name, KEYS[5]) == 0));
         allowed = allowed || (question == WIRE_FINGERPRINT && strcmp(name, KEYS[6]) == 0);
         allowed = allowed || (question == WIRE_ENCODE && strcmp(name, KEYS[3]) == 0);
-        allowed = allowed || (question == WIRE_DECODE && strcmp(name, KEYS[4]) == 0);
+        allowed = allowed || ((question == WIRE_DECODE || question == WIRE_STAGE) && strcmp(name, KEYS[4]) == 0);
+        allowed = allowed || (question == WIRE_STAGE && strcmp(name, KEYS[7]) == 0);
         if (!allowed) {
             return 0;
         }
@@ -311,6 +432,10 @@ static int question_of(const weivel_json_value *given, wire_question *question) 
     int names_call = weivel_json_object_get(given, "operation") != NULL || weivel_json_object_get(given, "part") != NULL;
     if (weivel_json_object_get(given, "value") != NULL) {
         *question = WIRE_ENCODE;
+    } else if (weivel_json_object_get(given, "staged") != NULL) {
+        *question = WIRE_STAGE;
+        return weivel_json_object_get(given, "bytes") != NULL && names_call &&
+               weivel_json_kind_of(given) == WEIVEL_JSON_OBJECT && holds_only(given, *question);
     } else if (weivel_json_object_get(given, "bytes") != NULL) {
         *question = WIRE_DECODE;
     } else if (asks_a_fingerprint(given)) {

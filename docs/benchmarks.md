@@ -42,10 +42,14 @@ holds the committed lines in a Release build and skips in any other.
 
 ## The language benchmark rows
 
-Beside `control-call`, a language that binds descriptions carries the `described-call` row, and a language that moves
-a blocking call off its calling thread carries `blocking-call`: the described fixture's walker `wait` through a bound
-object, over the same `wait` called directly. Both bounds live in the language's file under `benchmarks/`, and the
-budgets below state how each row is measured.
+Beside `control-call`, a language that binds descriptions carries the `described-call` row, and a language that moves a
+blocking call off its calling thread carries `blocking-call`: the described fixture's walker `wait` through a bound
+object, over the same `wait` called directly. A language that drives the wire engine (`weivel/wire_engine.h`) through a
+binding of its own carries `engine-call`: the probe contract's `scalars` called by a consumer of that language on a
+provider of that language in another process, both through the language's engine binding and whatever moves records
+between the engine and the language (TypeScript's pump), over the same call C to C between two of the standard's driver
+processes (`weivel/wire_driver.h`) on the same runner. All of these bounds live in the language's file under
+`benchmarks/`, and the budgets below state how each row is measured.
 
 ## Benchmark budgets
 
@@ -78,7 +82,14 @@ fields separated by one space:
   that calls a `@blocking` operation off its calling thread: the described fixture's walker `wait` through the bound
   object a consumer resolved, each call awaited before the next, over the same `wait` called directly on the calling
   thread. It is optional, carried by a language whose binding moves a blocking call off its calling thread, and on
-  every platform of every backend once carried. A C layer crosses no foreign interface, so its bare call is the same
+  every platform of every backend once carried. `engine-call` is optional too, carried by a language that drives the
+  engine, and on every platform of every backend once carried; each sample is the median of 10,000 timed round trips
+  after 1000 to warm up, each call answered before the next, over the C to C median taken the same way in the same job.
+  No line of it is guessed (rev 23): a language binding the engine first ships the row measured and reported with no
+  line, so its gate reports without judging, and the commit that adds the lines once CI has measured every platform
+  lists the samples, each line the highest ratio read there, which `ratio-margin` then bounds as it bounds every other
+  ratio.
+  A C layer crosses no foreign interface, so its bare call is the same
   control call made through the core's function table without the layer's wrapper, and `control-call` bounds what
   the wrapper adds. The platform is the runner's system, `linux`, `windows` or `macos`, whatever the language itself
   calls it. The number is the highest per-round median ratio CI measured there, and the bound is that number times
