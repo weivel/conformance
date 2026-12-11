@@ -1,0 +1,22 @@
+{
+  "id": "wire/an-answered-definition-crosses-as-its-id",
+  "op": "wire",
+  "covers": "wire",
+  "given": {
+    "contract": "answers_definition",
+    "operation": "lend",
+    "part": "answers",
+    "value": {
+      "lent": {
+        "senders": 1,
+        "offers": [
+          "hear",
+          "wake"
+        ]
+      }
+    }
+  },
+  "then": {
+    "bytes": "0101000000000000000200000003"
+  }
+}

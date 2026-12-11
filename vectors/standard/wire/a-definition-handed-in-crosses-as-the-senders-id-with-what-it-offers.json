@@ -1,0 +1,22 @@
+{
+  "id": "wire/a-definition-handed-in-crosses-as-the-senders-id-with-what-it-offers",
+  "op": "wire",
+  "covers": "wire",
+  "given": {
+    "contract": "takes_definition",
+    "operation": "subscribe",
+    "part": "inputs",
+    "value": {
+      "topic": 7,
+      "heard": {
+        "senders": 1,
+        "offers": [
+          "hear"
+        ]
+      }
+    }
+  },
+  "then": {
+    "bytes": "07000000000000000101000000000000000200000001"
+  }
+}

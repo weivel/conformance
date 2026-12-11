@@ -1,0 +1,19 @@
+{
+  "id": "wire/an-absent-described-definition-and-description-are-one-byte-each",
+  "op": "wire",
+  "covers": "wire",
+  "given": {
+    "contract": "carries_description",
+    "operation": "offer",
+    "part": "answers",
+    "value": {
+      "answer": {
+        "served": null,
+        "served_description": null
+      }
+    }
+  },
+  "then": {
+    "bytes": "00000000000000000000"
+  }
+}

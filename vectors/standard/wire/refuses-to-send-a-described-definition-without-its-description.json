@@ -1,0 +1,23 @@
+{
+  "id": "wire/refuses-to-send-a-described-definition-without-its-description",
+  "op": "wire",
+  "covers": "wire",
+  "given": {
+    "contract": "carries_description",
+    "operation": "offer",
+    "part": "answers",
+    "value": {
+      "answer": {
+        "served": {
+          "senders": 1,
+          "offers": []
+        },
+        "served_description": null
+      }
+    }
+  },
+  "then": {
+    "refused": true,
+    "path": "answer.served"
+  }
+}

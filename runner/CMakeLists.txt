@@ -13,13 +13,14 @@ weivel_describe(wire_probe_library
     EXPORT WIRE_PROBE_API
     SERVICE probe SYMBOL wire_probe_description)
 weivel_describe(wire_probe_library
-    HEADERS ${PROJECT_SOURCE_DIR}/siblings/standard/include/weivel/services.h ${wire_probe_sources}/refused.h
-    PREFIX wire_refused_described_
+    HEADERS ${PROJECT_SOURCE_DIR}/siblings/standard/include/weivel/services.h ${wire_probe_sources}/kinds.h
+    PREFIX wire_kinds_described_
     EXPORT WIRE_PROBE_API
     SERVICE takes_definition SYMBOL wire_takes_definition_description
     SERVICE answers_definition SYMBOL wire_answers_definition_description
     SERVICE carries_definition SYMBOL wire_carries_definition_description
-    SERVICE carries_description SYMBOL wire_carries_description_description)
+    SERVICE carries_description SYMBOL wire_carries_description_description
+    SERVICE ninefold SYMBOL wire_ninefold_description)
 
 add_library(conformance_runner STATIC
     src/answer.c
@@ -47,6 +48,7 @@ add_library(conformance_runner STATIC
     src/ops/want.c
     src/ops/want_states.c
     src/ops/wire.c
+    src/ops/wire_transcript.c
     src/ops/wire_values.c
     src/report.c
     src/runner.c

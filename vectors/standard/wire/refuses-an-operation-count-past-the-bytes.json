@@ -1,0 +1,15 @@
+{
+  "id": "wire/refuses-an-operation-count-past-the-bytes",
+  "op": "wire",
+  "covers": "wire",
+  "given": {
+    "contract": "carries_description",
+    "operation": "offer",
+    "part": "answers",
+    "bytes": "0100000000000000010500000000000000ffffffff00"
+  },
+  "then": {
+    "refused": true,
+    "path": "answer.served"
+  }
+}

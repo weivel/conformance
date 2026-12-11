@@ -1,0 +1,21 @@
+{
+  "id": "wire/refuses-a-receivers-definition-recorded-with-another-description",
+  "op": "wire",
+  "covers": "wire",
+  "given": {
+    "contract": "takes_definition",
+    "operation": "subscribe",
+    "part": "inputs",
+    "bytes": "0700000000000000020900000000000000",
+    "table": [
+      {
+        "receivers": 9,
+        "contract": "answers_definition"
+      }
+    ]
+  },
+  "then": {
+    "refused": true,
+    "path": "heard"
+  }
+}

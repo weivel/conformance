@@ -1,0 +1,15 @@
+{
+  "id": "wire/refuses-a-definition-id-of-0",
+  "op": "wire",
+  "covers": "wire",
+  "given": {
+    "contract": "takes_definition",
+    "operation": "subscribe",
+    "part": "inputs",
+    "bytes": "07000000000000000100000000000000000200000001"
+  },
+  "then": {
+    "refused": true,
+    "path": "heard"
+  }
+}
