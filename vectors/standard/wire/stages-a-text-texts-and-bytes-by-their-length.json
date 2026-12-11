@@ -1,0 +1,18 @@
+{
+  "id": "wire/stages-a-text-texts-and-bytes-by-their-length",
+  "op": "wire",
+  "covers": "wire",
+  "given": {
+    "contract": "probe",
+    "operation": "find",
+    "part": "inputs",
+    "bytes": "01010000006b010200000001010000006100010200000000ff",
+    "staged": "010000006b020000000100000061ffffffff0200000000ff"
+  },
+  "then": {
+    "staged": "010000006b020000000100000061ffffffff0200000000ff",
+    "bytes": "01010000006b010200000001010000006100010200000000ff",
+    "refused": false,
+    "path": null
+  }
+}

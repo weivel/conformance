@@ -1,0 +1,18 @@
+{
+  "id": "wire/stages-a-null-definition-as-reference-0",
+  "op": "wire",
+  "covers": "wire",
+  "given": {
+    "contract": "takes_definition",
+    "operation": "subscribe",
+    "part": "inputs",
+    "bytes": "070000000000000000",
+    "staged": "07000000000000000000000000000000"
+  },
+  "then": {
+    "staged": "07000000000000000000000000000000",
+    "bytes": "070000000000000000",
+    "refused": false,
+    "path": null
+  }
+}

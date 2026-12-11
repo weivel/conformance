@@ -1,0 +1,18 @@
+{
+  "id": "wire/stages-a-null-handle-as-reference-0",
+  "op": "wire",
+  "covers": "wire",
+  "given": {
+    "contract": "probe",
+    "operation": "open",
+    "part": "answers",
+    "bytes": "0000000000000000",
+    "staged": "0000000000000000"
+  },
+  "then": {
+    "staged": "0000000000000000",
+    "bytes": "0000000000000000",
+    "refused": false,
+    "path": null
+  }
+}

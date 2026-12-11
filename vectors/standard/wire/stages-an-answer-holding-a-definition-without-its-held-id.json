@@ -1,0 +1,18 @@
+{
+  "id": "wire/stages-an-answer-holding-a-definition-without-its-held-id",
+  "op": "wire",
+  "covers": "wire",
+  "given": {
+    "contract": "carries_definition",
+    "operation": "borrow",
+    "part": "answers",
+    "bytes": "010000000000000001010000000000000002000000010900000000000000",
+    "staged": "010000000000000002000000010900000000000000"
+  },
+  "then": {
+    "staged": "010000000000000002000000010900000000000000",
+    "bytes": "010000000000000001010000000000000002000000010900000000000000",
+    "refused": false,
+    "path": null
+  }
+}
