@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "kinds.h"
 #include "weivel/wire_engine.h"
 
 /**
@@ -36,12 +37,53 @@ static size_t keep_written(void *context, const uint8_t *bytes, size_t length) {
     return length;
 }
 
-static int refuse_every_run(void *context, uint64_t run, uint32_t blocking) {
-    (void)context;
-    (void)run;
+/** The calls the engine hands its pool, made once the bytes fed are done with, as a pool thread would. */
+typedef struct queued_runs {
+    uint64_t runs[64];
+    size_t count;
+} queued_runs;
+
+static int queue_run(void *context, uint64_t run, uint32_t blocking) {
+    queued_runs *queued = context;
     (void)blocking;
-    return 0;
+    if (queued->count == sizeof queued->runs / sizeof queued->runs[0]) {
+        return 0;
+    }
+    queued->runs[queued->count++] = run;
+    return 1;
 }
+
+static void run_queued(const weivel_standard_wire_engine_functions *api, weivel_standard_wire_engine *engine,
+                       queued_runs *queued) {
+    size_t at;
+    for (at = 0; at < queued->count; at++) {
+        api->run(engine, queued->runs[at], NULL, NULL);
+    }
+    queued->count = 0;
+}
+
+/* The provider an export names `answers` serves: `lend` answers this program's own listener. */
+
+static weivel_status heard(void *context, uint64_t value) {
+    (void)context;
+    (void)value;
+    return WEIVEL_STATUS_OK;
+}
+
+static weivel_status woke(void *context) {
+    (void)context;
+    return WEIVEL_STATUS_OK;
+}
+
+static const listener LENT = {(uint32_t)sizeof(listener), NULL, heard, woke};
+
+static weivel_status lend(void *context, const listener **lent) {
+    (void)context;
+    *lent = &LENT;
+    return WEIVEL_STATUS_OK;
+}
+
+static const answers_definition ANSWERS = {(uint32_t)sizeof(answers_definition), NULL, lend};
 
 /** What the records said. */
 typedef struct heard_records {
@@ -99,23 +141,46 @@ static int role_named(const char *name, uint32_t *role) {
     return 0;
 }
 
-static weivel_standard_wire_engine *make_engine(const weivel_standard_wire_engine_functions *api) {
+static weivel_standard_wire_engine *make_engine(const weivel_standard_wire_engine_functions *api, queued_runs *queued) {
     weivel_standard_wire_engine_options options;
     weivel_standard_wire_engine *engine = NULL;
     memset(&options, 0, sizeof options);
     options.size = (uint32_t)sizeof options;
     options.version = WEIVEL_STANDARD_WIRE_ENGINE_VERSION;
-    options.submit = refuse_every_run;
+    options.submit = queue_run;
+    options.submit_context = queued;
     options.seed = 1;
     return api->create(&options, &engine) == WEIVEL_STANDARD_WIRE_ENGINE_DONE ? engine : NULL;
 }
 
-static uint64_t empty_export(const weivel_standard_wire_engine_functions *api, weivel_standard_wire_engine *engine) {
+/** The export a listener serves: nothing, or the `answers` provider when the vector provides it. */
+static uint64_t serve_export(const weivel_standard_wire_engine_functions *api, weivel_standard_wire_engine *engine,
+                             int provides_answers) {
+    static const char *const CAPABILITIES[1] = {"answers"};
     weivel_standard_host_export planned;
+    weivel_standard_wire_engine_provider provider;
     uint64_t export_id = 0;
+    uint64_t provider_id = 0;
     memset(&planned, 0, sizeof planned);
-    return api->export_capabilities(engine, &planned, &export_id) == WEIVEL_STANDARD_WIRE_ENGINE_DONE ? export_id
-                                                                                                        : 0;
+    if (provides_answers) {
+        planned.capabilities = CAPABILITIES;
+        planned.capability_count = 1;
+        api->contract(engine, "answers", wire_answers_definition_description(), NULL);
+    }
+    if (api->export_capabilities(engine, &planned, &export_id) != WEIVEL_STANDARD_WIRE_ENGINE_DONE) {
+        return 0;
+    }
+    if (provides_answers) {
+        memset(&provider, 0, sizeof provider);
+        provider.size = (uint32_t)sizeof provider;
+        provider.capability = "answers";
+        provider.import_name = "conformance";
+        provider.identity = "conformance.identity";
+        provider.serving = WEIVEL_STANDARD_WIRE_ENGINE_SERVED_BY_ENGINE;
+        provider.definition = &ANSWERS;
+        api->provide(engine, export_id, &provider, &provider_id);
+    }
+    return export_id;
 }
 
 /** The given's secret, nonce and the other side's bytes, each hex. */
@@ -127,6 +192,9 @@ typedef struct transcript_given {
     size_t nonce_length;
     uint8_t *peer;
     size_t peer_length;
+    uint8_t *after;
+    size_t after_length;
+    int provides_answers;
 } transcript_given;
 
 static int hex_given(arena *owner, const weivel_json_value *given, const char *key, uint8_t **bytes,
@@ -135,22 +203,38 @@ static int hex_given(arena *owner, const weivel_json_value *given, const char *k
     return hex != NULL && wire_bytes_of_hex(owner, hex, bytes, length);
 }
 
+/** The optional `after`, fed once the calls the first bytes asked for were made, and `provides`. */
+static int read_after(arena *owner, const weivel_json_value *given, transcript_given *read) {
+    const weivel_json_value *after = weivel_json_object_get(given, "after");
+    const char *provides = weivel_json_as_string(weivel_json_object_get(given, "provides"));
+    if (weivel_json_object_get(given, "provides") != NULL &&
+        (provides == NULL || strcmp(provides, "answers") != 0)) {
+        return 0;
+    }
+    read->provides_answers = provides != NULL;
+    return after == NULL || hex_given(owner, given, "after", &read->after, &read->after_length);
+}
+
 static int read_given(arena *owner, const weivel_json_value *given, transcript_given *read) {
     return role_named(weivel_json_as_string(weivel_json_object_get(given, "role")), &read->role) &&
            hex_given(owner, given, "secret", &read->secret, &read->secret_length) &&
            hex_given(owner, given, "nonce", &read->nonce, &read->nonce_length) &&
            read->nonce_length == WEIVEL_STANDARD_WIRE_ENGINE_NONCE_BYTES &&
-           hex_given(owner, given, "peer", &read->peer, &read->peer_length);
+           hex_given(owner, given, "peer", &read->peer, &read->peer_length) &&
+           read_after(owner, given, read);
 }
 
 static void answer_transcript(arena *owner, answer_writer *answer, int opened, const written_bytes *written,
-                              const heard_records *heard) {
-    const char *hex = wire_hex_of(owner, written->bytes, written->length);
+                              size_t written_before_after, const heard_records *heard) {
+    const char *hex = wire_hex_of(owner, written->bytes, written_before_after);
+    const char *after = wire_hex_of(owner, written->bytes + written_before_after, written->length - written_before_after);
     answer_begin_object(answer);
     answer_key(answer, "opened");
     answer_bool(answer, opened);
     answer_key(answer, "written");
     answer_string(answer, hex == NULL ? "" : hex);
+    answer_key(answer, "written_after");
+    answer_string(answer, after == NULL ? "" : after);
     answer_key(answer, "connected");
     answer_bool(answer, heard->connected);
     answer_key(answer, "ended");
@@ -166,12 +250,15 @@ int adapter_wire_transcript(const weivel_json_value *given, answer_writer *answe
     transcript_given read;
     written_bytes written = {NULL, 0, 0};
     heard_records heard = {0, 0};
+    queued_runs queued;
     uint64_t connection = 0;
+    size_t written_before_after;
     arena owner;
     int opened;
     arena_init(&owner);
     memset(&read, 0, sizeof read);
-    engine = api == NULL ? NULL : make_engine(api);
+    memset(&queued, 0, sizeof queued);
+    engine = api == NULL ? NULL : make_engine(api, &queued);
     if (engine == NULL || !read_given(&owner, given, &read)) {
         if (engine != NULL) {
             api->destroy(engine);
@@ -182,7 +269,8 @@ int adapter_wire_transcript(const weivel_json_value *given, answer_writer *answe
     memset(&opening, 0, sizeof opening);
     opening.size = (uint32_t)sizeof opening;
     opening.role = read.role;
-    opening.export_id = read.role == WEIVEL_STANDARD_WIRE_ENGINE_ROLE_ACCEPTED ? empty_export(api, engine) : 0;
+    opening.export_id =
+        read.role == WEIVEL_STANDARD_WIRE_ENGINE_ROLE_ACCEPTED ? serve_export(api, engine, read.provides_answers) : 0;
     opening.secret = read.secret;
     opening.secret_length = read.secret_length;
     opening.nonce = read.nonce;
@@ -192,9 +280,17 @@ int adapter_wire_transcript(const weivel_json_value *given, answer_writer *answe
     if (opened && read.peer_length > 0) {
         api->feed(engine, connection, read.peer, read.peer_length, NULL, NULL, NULL);
     }
+    run_queued(api, engine, &queued);
     while (drain(api, engine, &heard) > 0) {
     }
-    answer_transcript(&owner, answer, opened, &written, &heard);
+    written_before_after = written.length;
+    if (opened && read.after_length > 0) {
+        api->feed(engine, connection, read.after, read.after_length, NULL, NULL, NULL);
+        run_queued(api, engine, &queued);
+        while (drain(api, engine, &heard) > 0) {
+        }
+    }
+    answer_transcript(&owner, answer, opened, &written, written_before_after, &heard);
     if (opened) {
         api->end(engine, connection, 0, NULL);
     }
