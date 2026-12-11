@@ -34,6 +34,7 @@ The adapters: one C function per op the runner answers, each given a vector's `g
 - [want_states.c](../../../../../runner/src/ops/want_states.c) - reading a want's settlement as `settled`, `rejected`, `served` or `refused`
 - [want_states.h](../../../../../runner/src/ops/want_states.h) - why only the code the contract means reads as a rejection
 - [wire.c](../../../../../runner/src/ops/wire.c) - `wire`: a part encoded and the bytes read back and encoded again, bytes refused at a path, or a contract refused at one
+- [wire_transcript.c](../../../../../runner/src/ops/wire_transcript.c) - the `wire-transcript` op: a handshake or list frame the engine must write or refuse, judged byte for byte
 - [wire_values.c](../../../../../runner/src/ops/wire_values.c) - building a call's C arguments from JSON by walking a description, hex both ways, and handles crossing as their address
 - [wire_values.h](../../../../../runner/src/ops/wire_values.h) - `wire_call` and the JSON shape of every kind
 <!-- end generated -->
