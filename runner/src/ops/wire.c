@@ -1,35 +1,14 @@
 #include "adapters.h"
 #include "wire_values.h"
 
-#include <probe.h>
-#include <refused.h>
-
 #include <stdlib.h>
 #include <string.h>
 
 /**
- * The contracts of the standard's `weivel_standard_wire_probe`, by the name a vector gives.
- * @implNote Called by name rather than through a table, since the address of an imported function is no constant to
- * MSVC.
+ * The table and the handles of the vector being answered, made afresh for each, the runner answering one at a time.
  */
-static const weivel_standard_description *contract_named(const char *name) {
-    if (name == NULL) {
-        return NULL;
-    }
-    if (strcmp(name, "probe") == 0) {
-        return wire_probe_description();
-    }
-    if (strcmp(name, "takes_definition") == 0) {
-        return wire_takes_definition_description();
-    }
-    if (strcmp(name, "answers_definition") == 0) {
-        return wire_answers_definition_description();
-    }
-    if (strcmp(name, "carries_definition") == 0) {
-        return wire_carries_definition_description();
-    }
-    return strcmp(name, "carries_description") == 0 ? wire_carries_description_description() : NULL;
-}
+static wire_crossings crossings;
+static weivel_standard_wire_handles crossing_handles;
 
 static int part_named(const char *name, weivel_standard_wire_part *part) {
     static const struct {
@@ -74,7 +53,7 @@ static weivel_status encode_part(arena *owner, const weivel_standard_wire_contra
     weivel_standard_wire_buffer buffer = WEIVEL_INIT(weivel_standard_wire_buffer);
     weivel_standard_refusal refusal = WEIVEL_INIT(weivel_standard_refusal);
     weivel_status status = weivel_standard_wire_encode(contract, operation, part, call->arguments,
-                                                       &WIRE_HANDLES_AS_ADDRESSES, NULL, &buffer, &refusal);
+                                                       &crossing_handles, NULL, &buffer, &refusal);
     *hex = NULL;
     *refused_at = NULL;
     if (status == WEIVEL_STATUS_OK) {
@@ -103,7 +82,7 @@ static int encode_again(arena *owner, const weivel_standard_description *descrip
         return 0;
     }
     status = weivel_standard_wire_decode(contract, operation, part, bytes, length, arrived.arguments,
-                                         &WIRE_HANDLES_AS_ADDRESSES, NULL, storages, NULL);
+                                         &crossing_handles, NULL, storages, NULL);
     if (status == WEIVEL_STATUS_MALFORMED) {
         return 1;
     }
@@ -149,7 +128,7 @@ static int answer_encode(arena *owner, const weivel_standard_description *descri
     if (!wire_call_prepare(owner, description, operation, &sent)) {
         return 0;
     }
-    if (!wire_call_build(owner, description, &sent, part, value)) {
+    if (!wire_call_build(owner, description, &sent, part, value, &crossings)) {
         return 0;
     }
     status = encode_part(owner, contract, operation, part, &sent, &hex, &refused_at);
@@ -208,7 +187,7 @@ static int answer_decode(arena *owner, const weivel_standard_description *descri
         return 0;
     }
     status = weivel_standard_wire_decode(contract, operation, part, bytes, length, arrived.arguments,
-                                         &WIRE_HANDLES_AS_ADDRESSES, NULL, storages, &refusal);
+                                         &crossing_handles, NULL, storages, &refusal);
     if (status == WEIVEL_STATUS_OK) {
         answered = answer_arrived(owner, description, contract, operation, part, &arrived, storages, answer);
     } else if (status == WEIVEL_STATUS_MALFORMED && refusal.path != NULL) {
@@ -248,16 +227,68 @@ static int answer_contract(const weivel_standard_description *description, answe
     return answered;
 }
 
-typedef enum { WIRE_ENCODE, WIRE_DECODE, WIRE_CONTRACT } wire_question;
+static int answer_fingerprint(const weivel_standard_description *description, answer_writer *answer) {
+    uint8_t fingerprint[WEIVEL_STANDARD_WIRE_FINGERPRINT_BYTES];
+    arena owner;
+    char *hex;
+    if (weivel_standard_wire_fingerprint(description, fingerprint, NULL) != WEIVEL_STATUS_OK) {
+        return 0;
+    }
+    arena_init(&owner);
+    hex = wire_hex_of(&owner, fingerprint, sizeof fingerprint);
+    if (hex != NULL) {
+        answer_begin_object(answer);
+        answer_key(answer, "fingerprint");
+        answer_string(answer, hex);
+        answer_end_object(answer);
+    }
+    arena_release(&owner);
+    return hex != NULL;
+}
+
+/**
+ * Seeds the table with what `table` says this side handed across earlier: each entry `{ receivers, contract }` a
+ * definition of this side's under the id `receivers`, described by the contract named. Returns 0 for any other entry.
+ */
+static int seed_table(const weivel_json_value *table) {
+    size_t at;
+    uint64_t id;
+    if (table == NULL) {
+        return 1;
+    }
+    if (weivel_json_kind_of(table) != WEIVEL_JSON_ARRAY) {
+        return 0;
+    }
+    for (at = 0; at < weivel_json_array_length(table); at++) {
+        const weivel_json_value *entry = weivel_json_array_at(table, at);
+        const weivel_json_value *receivers = weivel_json_object_get(entry, "receivers");
+        const weivel_standard_description *description = wire_contract_named(text_given(entry, "contract"));
+        int64_t whole = 0;
+        if (weivel_json_kind_of(entry) != WEIVEL_JSON_OBJECT || weivel_json_object_size(entry) != 2 ||
+            description == NULL || receivers == NULL || !weivel_json_as_int64(receivers, &whole) || whole <= 0) {
+            return 0;
+        }
+        id = (uint64_t)whole;
+        if (!wire_crossings_record(&crossings, id, description)) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+typedef enum { WIRE_ENCODE, WIRE_DECODE, WIRE_CONTRACT, WIRE_FINGERPRINT } wire_question;
 
 /** The keys a `given` may hold for its question; any other key, or `value` beside `bytes`, makes it no question. */
 static int holds_only(const weivel_json_value *given, wire_question question) {
-    static const char *const KEYS[] = {"contract", "operation", "part", "value", "bytes"};
+    static const char *const KEYS[] = {"contract", "operation", "part", "value", "bytes", "table", "fingerprint"};
+    int calls = question == WIRE_ENCODE || question == WIRE_DECODE;
     size_t key;
     for (key = 0; key < weivel_json_object_size(given); key++) {
         const char *name = weivel_json_object_key_at(given, key);
         int allowed = strcmp(name, KEYS[0]) == 0;
-        allowed = allowed || (question != WIRE_CONTRACT && (strcmp(name, KEYS[1]) == 0 || strcmp(name, KEYS[2]) == 0));
+        allowed = allowed || (calls && (strcmp(name, KEYS[1]) == 0 || strcmp(name, KEYS[2]) == 0 ||
+                                        strcmp(name, KEYS[5]) == 0));
+        allowed = allowed || (question == WIRE_FINGERPRINT && strcmp(name, KEYS[6]) == 0);
         allowed = allowed || (question == WIRE_ENCODE && strcmp(name, KEYS[3]) == 0);
         allowed = allowed || (question == WIRE_DECODE && strcmp(name, KEYS[4]) == 0);
         if (!allowed) {
@@ -265,6 +296,11 @@ static int holds_only(const weivel_json_value *given, wire_question question) {
         }
     }
     return 1;
+}
+
+static int asks_a_fingerprint(const weivel_json_value *given) {
+    int asked = 0;
+    return weivel_json_as_bool(weivel_json_object_get(given, "fingerprint"), &asked) && asked;
 }
 
 /**
@@ -277,6 +313,8 @@ static int question_of(const weivel_json_value *given, wire_question *question) 
         *question = WIRE_ENCODE;
     } else if (weivel_json_object_get(given, "bytes") != NULL) {
         *question = WIRE_DECODE;
+    } else if (asks_a_fingerprint(given)) {
+        *question = WIRE_FINGERPRINT;
     } else if (!names_call) {
         *question = WIRE_CONTRACT;
     } else {
@@ -286,7 +324,7 @@ static int question_of(const weivel_json_value *given, wire_question *question) 
 }
 
 int adapter_wire(const weivel_json_value *given, answer_writer *answer) {
-    const weivel_standard_description *description = contract_named(text_given(given, "contract"));
+    const weivel_standard_description *description = wire_contract_named(text_given(given, "contract"));
     weivel_standard_wire_contract *contract = NULL;
     arena owner;
     int answered;
@@ -297,11 +335,17 @@ int adapter_wire(const weivel_json_value *given, answer_writer *answer) {
     if (question == WIRE_CONTRACT) {
         return answer_contract(description, answer);
     }
+    if (question == WIRE_FINGERPRINT) {
+        return answer_fingerprint(description, answer);
+    }
     if (weivel_standard_wire_contract_make(description, &contract, NULL) != WEIVEL_STATUS_OK) {
         return 0;
     }
     arena_init(&owner);
-    answered = answer_call(&owner, description, contract, given, answer);
+    wire_crossings_begin(&crossings, &owner);
+    crossing_handles = wire_handles_of(&crossings);
+    answered = seed_table(weivel_json_object_get(given, "table")) &&
+               answer_call(&owner, description, contract, given, answer);
     arena_release(&owner);
     weivel_standard_wire_contract_release(contract);
     return answered;

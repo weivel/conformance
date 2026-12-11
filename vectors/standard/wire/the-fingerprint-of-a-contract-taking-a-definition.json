@@ -1,0 +1,12 @@
+{
+  "id": "wire/the-fingerprint-of-a-contract-taking-a-definition",
+  "op": "wire",
+  "covers": "wire",
+  "given": {
+    "contract": "takes_definition",
+    "fingerprint": true
+  },
+  "then": {
+    "fingerprint": "125296d95fdb98b4f1c444da08e8f5ead430206c776424ce4e5b8d5c2743dbd7"
+  }
+}

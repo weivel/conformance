@@ -1,0 +1,12 @@
+{
+  "id": "wire/the-fingerprint-of-a-definition-of-nine-operations",
+  "op": "wire",
+  "covers": "wire",
+  "given": {
+    "contract": "ninefold",
+    "fingerprint": true
+  },
+  "then": {
+    "fingerprint": "ee5b9e7cf90e0ede1c62a5ff6ef914a4f9a73512b08c0937645d8ad0cb778bf1"
+  }
+}

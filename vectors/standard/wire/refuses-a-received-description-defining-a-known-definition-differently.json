@@ -1,0 +1,15 @@
+{
+  "id": "wire/refuses-a-received-description-defining-a-known-definition-differently",
+  "op": "wire",
+  "covers": "wire",
+  "given": {
+    "contract": "carries_description",
+    "operation": "offer",
+    "part": "answers",
+    "bytes": "010000000000000001010000000000000000000000010113000000636172726965735f6465736372697074696f6e010000000113000000636172726965735f6465736372697074696f6e02000000010400000073697a6501000000000000000000000107000000636f6e746578740e000000000000000000000000000000000000000000000000000000000000"
+  },
+  "then": {
+    "refused": true,
+    "path": "answer.served_description"
+  }
+}

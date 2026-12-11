@@ -1,5 +1,8 @@
 #include "wire_values.h"
 
+#include <kinds.h>
+#include <probe.h>
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -265,6 +268,165 @@ static size_t element_size(const weivel_standard_description *description, const
 static int build_struct(arena *owner, const weivel_standard_description *description,
                         const weivel_standard_described_type *type, const weivel_json_value *json, unsigned char *at);
 
+/** The table the build under way records its definitions in; the runner builds one call at a time. */
+static wire_crossings *building;
+
+const weivel_standard_description *wire_contract_named(const char *name) {
+    if (name == NULL) {
+        return NULL;
+    }
+    if (strcmp(name, "probe") == 0) {
+        return wire_probe_description();
+    }
+    if (strcmp(name, "takes_definition") == 0) {
+        return wire_takes_definition_description();
+    }
+    if (strcmp(name, "answers_definition") == 0) {
+        return wire_answers_definition_description();
+    }
+    if (strcmp(name, "carries_definition") == 0) {
+        return wire_carries_definition_description();
+    }
+    if (strcmp(name, "carries_description") == 0) {
+        return wire_carries_description_description();
+    }
+    return strcmp(name, "ninefold") == 0 ? wire_ninefold_description() : NULL;
+}
+
+static weivel_status answers_ok(void) {
+    return WEIVEL_STATUS_OK;
+}
+
+/** A definition laid out by `description`, its `size` whole and each operation `offered` marks answering OK. */
+static void *make_definition(arena *owner, const weivel_standard_description *description, const uint8_t *offered) {
+    const weivel_standard_described_type *type = type_named(description, description->definition);
+    void (*operation)(void) = (void (*)(void))answers_ok;
+    unsigned char *made;
+    uint32_t size;
+    size_t at;
+    if (type == NULL || (made = take(owner, type->size)) == NULL) {
+        return NULL;
+    }
+    size = (uint32_t)type->size;
+    memcpy(made, &size, sizeof size);
+    for (at = 0; at < description->operation_count; at++) {
+        if (offered == NULL || ((offered[at / 8] >> (at % 8)) & 1u)) {
+            memcpy(made + description->operations[at].offset, &operation, sizeof operation);
+        }
+    }
+    return made;
+}
+
+static wire_crossing *crossing_of(wire_crossings *crossings, const void *pointer) {
+    size_t at;
+    for (at = 0; at < crossings->count; at++) {
+        if (crossings->items[at].pointer == pointer) {
+            return &crossings->items[at];
+        }
+    }
+    return NULL;
+}
+
+static wire_crossing *crossing_with(wire_crossings *crossings, uint32_t whose, uint64_t id) {
+    size_t at;
+    for (at = 0; at < crossings->count; at++) {
+        if (crossings->items[at].whose == whose && crossings->items[at].id == id) {
+            return &crossings->items[at];
+        }
+    }
+    return NULL;
+}
+
+static wire_crossing *record(wire_crossings *crossings, const void *pointer, uint32_t whose, uint64_t id,
+                             const weivel_standard_description *description) {
+    wire_crossing *made;
+    if (pointer == NULL || crossings->count == WIRE_MOST_CROSSINGS) {
+        return NULL;
+    }
+    made = &crossings->items[crossings->count++];
+    made->pointer = pointer;
+    made->whose = whose;
+    made->id = id;
+    made->description = description;
+    return made;
+}
+
+void wire_crossings_begin(wire_crossings *crossings, arena *owner) {
+    memset(crossings, 0, sizeof *crossings);
+    crossings->owner = owner;
+}
+
+int wire_crossings_record(wire_crossings *crossings, uint64_t id, const weivel_standard_description *description) {
+    return record(crossings, make_definition(crossings->owner, description, NULL), WEIVEL_STANDARD_WIRE_RECEIVERS, id,
+                  description) != NULL;
+}
+
+/** The operations `json` names, as an offered mask over `description`'s; 0 for a name it does not hold. */
+static int offers_of(const weivel_standard_description *description, const weivel_json_value *json, uint8_t *mask) {
+    size_t at;
+    memset(mask, 0, (description->operation_count + 7) / 8);
+    if (weivel_json_kind_of(json) != WEIVEL_JSON_ARRAY) {
+        return 0;
+    }
+    for (at = 0; at < weivel_json_array_length(json); at++) {
+        size_t operation = wire_operation_named(description, weivel_json_as_string(weivel_json_array_at(json, at)));
+        if (operation == SIZE_MAX) {
+            return 0;
+        }
+        mask[operation / 8] = (uint8_t)(mask[operation / 8] | (1u << (operation % 8)));
+    }
+    return 1;
+}
+
+/** A definition as a vector writes it: null, the sender's with what it offers, or the receiver's own. */
+static int build_definition(arena *owner, const weivel_standard_description *described, const weivel_json_value *json,
+                            const void **pointer) {
+    const weivel_json_value *senders = weivel_json_object_get(json, "senders");
+    const weivel_json_value *receivers = weivel_json_object_get(json, "receivers");
+    uint8_t mask[WIRE_MOST_CROSSINGS];
+    uint64_t id = 0;
+    if (weivel_json_kind_of(json) == WEIVEL_JSON_NULL) {
+        return 1;
+    }
+    if (described == NULL || building == NULL || weivel_json_kind_of(json) != WEIVEL_JSON_OBJECT ||
+        described->operation_count > 8 * sizeof mask) {
+        return 0;
+    }
+    if (senders != NULL && weivel_json_object_size(json) == 2 && read_unsigned(senders, UINT64_MAX, &id) &&
+        offers_of(described, weivel_json_object_get(json, "offers"), mask)) {
+        *pointer = make_definition(owner, described, mask);
+        return record(building, *pointer, WEIVEL_STANDARD_WIRE_SENDERS, id, described) != NULL;
+    }
+    if (receivers != NULL && weivel_json_object_size(json) == 1 && read_unsigned(receivers, UINT64_MAX, &id)) {
+        *pointer = make_definition(owner, described, NULL);
+        return record(building, *pointer, WEIVEL_STANDARD_WIRE_RECEIVERS, id, described) != NULL;
+    }
+    return 0;
+}
+
+static int build_description(const weivel_json_value *json, const void **pointer) {
+    if (weivel_json_kind_of(json) == WEIVEL_JSON_NULL) {
+        return 1;
+    }
+    if (weivel_json_kind_of(json) != WEIVEL_JSON_OBJECT || weivel_json_object_size(json) != 1) {
+        return 0;
+    }
+    *pointer = wire_contract_named(weivel_json_as_string(weivel_json_object_get(json, "contract")));
+    return *pointer != NULL;
+}
+
+/** The nested description a DEFINITION's `type` names. */
+static const weivel_standard_description *nested_named(const weivel_standard_description *description,
+                                                       const char *name) {
+    size_t at;
+    for (at = 0; name != NULL && at < description->definition_count; at++) {
+        if (strcmp(description->definitions[at]->definition, name) == 0) {
+            return description->definitions[at];
+        }
+    }
+    return NULL;
+}
+
 /** An integer kind within its width, or an F64; anything else is refused. */
 static int build_scalar(uint32_t kind, const weivel_json_value *json, void *at) {
     uint64_t whole = 0;
@@ -413,6 +575,10 @@ static int build_pointer_slot(arena *owner, const weivel_standard_description *d
         return build_pointed(owner, description, kind, json, pointer);
     case WEIVEL_STANDARD_DESCRIBED_HANDLE:
         return build_handle(json, pointer);
+    case WEIVEL_STANDARD_DESCRIBED_DEFINITION:
+        return build_definition(owner, nested_named(description, kind->type), json, pointer);
+    case WEIVEL_STANDARD_DESCRIBED_DESCRIPTION:
+        return build_description(json, pointer);
     default:
         return 0;
     }
@@ -421,7 +587,8 @@ static int build_pointer_slot(arena *owner, const weivel_standard_description *d
 static int is_held_by_address(uint32_t kind) {
     return kind == WEIVEL_STANDARD_DESCRIBED_TEXT || kind == WEIVEL_STANDARD_DESCRIBED_TEXTS ||
            kind == WEIVEL_STANDARD_DESCRIBED_BYTES || kind == WEIVEL_STANDARD_DESCRIBED_ARRAY ||
-           kind == WEIVEL_STANDARD_DESCRIBED_POINTER || kind == WEIVEL_STANDARD_DESCRIBED_HANDLE;
+           kind == WEIVEL_STANDARD_DESCRIBED_POINTER || kind == WEIVEL_STANDARD_DESCRIBED_HANDLE ||
+           kind == WEIVEL_STANDARD_DESCRIBED_DEFINITION || kind == WEIVEL_STANDARD_DESCRIBED_DESCRIPTION;
 }
 
 /** Builds one member or input at `at`, as C holds it; a counted kind answers its count. */
@@ -489,6 +656,42 @@ static int names_given_members(const weivel_standard_described_type *type, const
     return 1;
 }
 
+/** A described definition, built once the description beside it is, whatever their order in the struct. */
+static int build_described(arena *owner, const weivel_standard_described_type *type,
+                           const weivel_standard_described_member *described, const weivel_json_value *given,
+                           unsigned char *at) {
+    const weivel_standard_description *description = NULL;
+    const void *pointer = NULL;
+    size_t member;
+    for (member = 0; member < type->member_count; member++) {
+        if (strcmp(type->members[member].name, described->type) == 0) {
+            memcpy(&description, at + type->members[member].offset, sizeof description);
+        }
+    }
+    if (weivel_json_kind_of(given) != WEIVEL_JSON_NULL && description == NULL) {
+        description = wire_probe_description();
+    }
+    if (!build_definition(owner, description, given, &pointer)) {
+        return 0;
+    }
+    memcpy(at + described->offset, &pointer, sizeof pointer);
+    return 1;
+}
+
+static int build_described_members(arena *owner, const weivel_standard_described_type *type,
+                                   const weivel_json_value *json, unsigned char *at) {
+    size_t member;
+    for (member = 0; member < type->member_count; member++) {
+        const weivel_standard_described_member *described = &type->members[member];
+        const weivel_json_value *given = weivel_json_object_get(json, described->name);
+        if (described->kind == WEIVEL_STANDARD_DESCRIBED_DESCRIBED_DEFINITION && given != NULL &&
+            !build_described(owner, type, described, given, at)) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
 static int build_struct(arena *owner, const weivel_standard_description *description,
                         const weivel_standard_described_type *type, const weivel_json_value *json, unsigned char *at) {
     size_t member;
@@ -506,7 +709,8 @@ static int build_struct(arena *owner, const weivel_standard_description *descrip
             memcpy(at, &size, sizeof size);
             continue;
         }
-        if (given == NULL && described->kind != WEIVEL_STANDARD_DESCRIBED_VALUE) {
+        if ((given == NULL && described->kind != WEIVEL_STANDARD_DESCRIBED_VALUE) ||
+            described->kind == WEIVEL_STANDARD_DESCRIBED_DESCRIBED_DEFINITION) {
             continue;
         }
         if (!build_slot(owner, description, &kind, given, at + described->offset, &count)) {
@@ -514,7 +718,7 @@ static int build_struct(arena *owner, const weivel_standard_description *descrip
         }
         write_count(type, described->count, at, count);
     }
-    return 1;
+    return build_described_members(owner, type, json, at);
 }
 
 static int in_part(const weivel_standard_described_operation *operation, size_t at, weivel_standard_wire_part part) {
@@ -640,11 +844,12 @@ static int build_answer(arena *owner, const weivel_standard_description *descrip
 }
 
 int wire_call_build(arena *owner, const weivel_standard_description *description, wire_call *call,
-                    weivel_standard_wire_part part, const weivel_json_value *value) {
+                    weivel_standard_wire_part part, const weivel_json_value *value, wire_crossings *crossings) {
     size_t at;
     if (weivel_json_kind_of(value) != WEIVEL_JSON_OBJECT || !names_given_parameters(call, part, value)) {
         return 0;
     }
+    building = crossings;
     for (at = 0; at + 1 < call->operation->parameter_count; at++) {
         const weivel_json_value *given = weivel_json_object_get(value, call->operation->parameters[at + 1].name);
         int built;
@@ -702,5 +907,61 @@ static weivel_status find_address(void *context, const char *type, uint64_t id, 
     return WEIVEL_STATUS_OK;
 }
 
-const weivel_standard_wire_handles WIRE_HANDLES_AS_ADDRESSES = {sizeof(weivel_standard_wire_handles), NULL,
-                                                                identify_address, find_address};
+static weivel_status name_definition(void *context, const weivel_standard_description *description,
+                                     const void *definition, uint32_t *whose, uint64_t *id) {
+    wire_crossing *crossed = crossing_of(context, definition);
+    (void)description;
+    if (crossed == NULL) {
+        return WEIVEL_STATUS_REFUSED;
+    }
+    *whose = crossed->whose;
+    *id = crossed->id;
+    return WEIVEL_STATUS_OK;
+}
+
+static weivel_status find_definition(void *context, const weivel_standard_description *description, uint32_t whose,
+                                     uint64_t id, const uint8_t *offered, size_t offered_length,
+                                     const weivel_standard_description **recorded, const void **definition) {
+    wire_crossings *crossings = context;
+    wire_crossing *crossed = crossing_with(crossings, whose, id);
+    (void)offered_length;
+    if (crossed == NULL) {
+        crossed = record(crossings, make_definition(crossings->owner, description, offered), whose, id, description);
+    }
+    if (crossed == NULL) {
+        return WEIVEL_STATUS_OUT_OF_MEMORY;
+    }
+    *recorded = crossed->description;
+    *definition = crossed->pointer;
+    return WEIVEL_STATUS_OK;
+}
+
+static weivel_status hold_answer(void *context, size_t parameter, const void *answer, uint64_t *id) {
+    wire_crossings *crossings = context;
+    (void)answer;
+    *id = parameter < WIRE_MOST_PARAMETERS && crossings->held[parameter] != 0 ? crossings->held[parameter] : 1;
+    return WEIVEL_STATUS_OK;
+}
+
+static weivel_status held_answer(void *context, size_t parameter, const void *answer, uint64_t id) {
+    wire_crossings *crossings = context;
+    (void)answer;
+    if (parameter < WIRE_MOST_PARAMETERS) {
+        crossings->held[parameter] = id;
+    }
+    return WEIVEL_STATUS_OK;
+}
+
+weivel_standard_wire_handles wire_handles_of(wire_crossings *crossings) {
+    weivel_standard_wire_handles handles;
+    memset(&handles, 0, sizeof handles);
+    handles.size = (uint32_t)sizeof handles;
+    handles.context = crossings;
+    handles.identify = identify_address;
+    handles.find = find_address;
+    handles.name_definition = name_definition;
+    handles.find_definition = find_definition;
+    handles.hold_answer = hold_answer;
+    handles.held_answer = held_answer;
+    return handles;
+}

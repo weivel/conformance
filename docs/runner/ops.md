@@ -148,11 +148,13 @@ blocking, and a nested definition called until the answer that carried it is rel
 ## `wire`
 
 Asks the standard's codec (`weivel/wire.h`) about one contract of its test library `weivel_standard_wire_probe`
-(`test/wire/probe.h` and `test/wire/refused.h` of the standard): `probe`, which reaches every kind the wire carries,
-or `takes_definition`, `answers_definition`, `carries_definition` and `carries_description`, which each reach one kind
-it refuses. `given.contract` names it, and the rest of `given` says which of three questions is asked. A `given` holding
-any other key, both `value` and `bytes`, or an `operation` or a `part` with neither, asks no question and is answered
-nothing, so a misspelt key cannot turn a call into a contract question:
+(`test/wire/probe.h` and `test/wire/kinds.h` of the standard): `probe`, which reaches every kind of bytes the wire
+carries, or `takes_definition`, `answers_definition`, `carries_definition`, `carries_description` and `ninefold`, which carry a
+definition handed in (and one lent for the call alone, and one through a blocking operation), one answered, an answer
+holding one, a definition described beside its description in either order or several in a list, and a definition of
+nine operations, whose offered mask spans two bytes. `given.contract` names it, and the rest of `given` says which of four
+questions is asked. A `given` holding any other key, both `value` and `bytes`, or an `operation` or a `part` with
+neither, asks no question and is answered nothing, so a misspelt key cannot turn a call into a contract question:
 
 - Given `{ contract, operation, part, value }`, `part` being `inputs`, `answers` or `refusal`, it encodes that part of
   a call of `operation` holding `value`. When the encode succeeds it answers `{ bytes, refused: false, path: null }`:
@@ -169,18 +171,46 @@ nothing, so a misspelt key cannot turn a call into a contract question:
   bytes and writes nothing, or the wrong values, fails the vector.
 - Given `{ contract }` alone, it makes the contract. Answers `{ refused, path }` likewise, `path` naming the parameter
   (`operations[0].parameters[1]`) or the member (`types[3].members[0]`) that cannot cross.
+- Given `{ contract, fingerprint: true }`, it answers `{ fingerprint }`, the contract's fingerprint as lowercase hex.
+
+An encode or a decode may also give `table`, a list of `{ receivers, contract }`: each says this side handed a
+definition across earlier under the id `receivers`, described by the contract named, so bytes naming the receiver's
+own definition under that id find it with that description. One vector's call stands for both ends of one connection:
+a definition is named again exactly as it crossed first, the sender's as the sender's and the receiver's own as the
+receiver's own, so decoding bytes and encoding what arrived gives the same bytes, and a held answer is kept under the
+id it arrived with, or 1 when it arrived with none.
 
 `value` is a JSON object by parameter name, built by walking the contract's description: an integer kind as a JSON
 integer or a decimal string of digits, a `-` first only for an I64, within the kind's width; an F64 as a number or
 `{ "bits": "<16 lowercase hex digits>" }`; a TEXT as a string or null; TEXTS as a list of them or null; BYTES as hex or
 null; a struct as an object by member name, an absent member zero; a POINTER as null or its element; an ARRAY as a
-list or null; a VALUE as the JSON it is, NONE when absent; and a HANDLE as its id or null. **The reader is exact**, so
+list or null; a VALUE as the JSON it is, NONE when absent; a HANDLE as its id or null; a DEFINITION or a
+DESCRIBED_DEFINITION as null, `{ "senders": id, "offers": [operation names] }`, the sender's own offering those
+operations, or `{ "receivers": id }`, the receiver's own; and a DESCRIPTION as null or `{ "contract": name }`. A
+described definition is laid out by the description beside it, or by the probe's when that is null, so a vector can
+give one the encode must refuse. **The reader is exact**, so
 it answers nothing for a key naming no parameter of the part asked about or no member, a leading `size`, a STORAGE or a
 SIZE that counts another (each is the codec's to fill), an integer with a fraction, past its width or written as a
 string that is not plain digits, a value of the wrong JSON kind, or an answer for an operation that answers nothing. A
 handle crosses as its id, and a decoded id stands for the handle equal to it, so a vector names a handle by the id it
 crosses as. These vectors cover `wire`, the byte format, a section of its own: the wire is what lets two languages
 exchange a call without reading each other's memory, so every language with its own codec is held to the same bytes.
+
+## `wire-transcript`
+
+Asks the standard's wire engine (`weivel/wire_engine.h`) what one side of a connection writes. Given `{ role, secret,
+nonce, peer }`, each but `role` lowercase hex, it makes an engine, opens one connection as `role` (`accepted`, serving an
+export that lists nothing, or `connected`, an import) with the session's `secret` and the side's 32-byte `nonce`, feeds
+it `peer` at once as the bytes the other side sent, and acts on its records as a host would: each mirror withdrawn is
+forgotten. It answers `{ opened, written, written_after, connected, ended }`: whether the opening was taken (an all-zero
+nonce is not), every byte the side wrote as lowercase hex, whether its handshake passed, and whether the connection
+ended. A listener given `provides: "answers"` serves the probe library's `answers_definition`, whose `lend` answers a
+listener of its own; a given `after` is fed once the calls the first bytes asked for were made, and `written_after`
+is what the side wrote from then on, so a vector can release a definition the first bytes had answered. Since
+a handshake is a pure function of its secret and its nonces, these vectors hold the handshake's frames and proofs, a
+version mismatch naming the listener's version, the refusals of a proof of another secret and of a frame longer than a
+handshake step, and a list update's withdrawal and the import's answer, byte for byte, for every binding of the engine.
+They cover `wire`.
 
 ## `unbound`
 

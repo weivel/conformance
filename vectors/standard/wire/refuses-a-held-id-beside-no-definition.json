@@ -1,0 +1,15 @@
+{
+  "id": "wire/refuses-a-held-id-beside-no-definition",
+  "op": "wire",
+  "covers": "wire",
+  "given": {
+    "contract": "carries_definition",
+    "operation": "borrow",
+    "part": "answers",
+    "bytes": "0500000000000000000900000000000000"
+  },
+  "then": {
+    "refused": true,
+    "path": "answer"
+  }
+}
