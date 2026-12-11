@@ -20,6 +20,7 @@ static const op_entry OPS[] = {
     {"validate", adapter_validate},
     {"library", adapter_library},
     {"wire", adapter_wire},
+    {"wire-transcript", adapter_wire_transcript},
     {"lifecycle", NULL},
     {"description", NULL},
     {"host", NULL},

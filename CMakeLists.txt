@@ -18,6 +18,12 @@ if(NOT EXISTS ${PROJECT_SOURCE_DIR}/siblings/standard/CMakeLists.txt)
         "(for example a directory junction or symlink named siblings/standard pointing at the standard repository)")
 endif()
 
+if(NOT EXISTS ${PROJECT_SOURCE_DIR}/siblings/libffi/include/ffi.h.in)
+    message(FATAL_ERROR "siblings/libffi is missing: clone the libffi commit repo.json pins there, the one the "
+        "standard pins, which the standard builds its wire engine with")
+endif()
+set(LIBFFI_SOURCE_DIR ${PROJECT_SOURCE_DIR}/siblings/libffi CACHE PATH "The libffi checkout the standard builds from")
+
 function(conformance_strict_warnings target)
     if(MSVC)
         target_compile_options(${target} PRIVATE /W4 /WX /utf-8)

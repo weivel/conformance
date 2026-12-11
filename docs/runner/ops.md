@@ -196,6 +196,19 @@ handle crosses as its id, and a decoded id stands for the handle equal to it, so
 crosses as. These vectors cover `wire`, the byte format, a section of its own: the wire is what lets two languages
 exchange a call without reading each other's memory, so every language with its own codec is held to the same bytes.
 
+## `wire-transcript`
+
+Asks the standard's wire engine (`weivel/wire_engine.h`) what one side of a connection writes. Given `{ role, secret,
+nonce, peer }`, each but `role` lowercase hex, it makes an engine, opens one connection as `role` (`accepted`, serving an
+export that lists nothing, or `connected`, an import) with the session's `secret` and the side's 32-byte `nonce`, feeds
+it `peer` at once as the bytes the other side sent, and acts on its records as a host would: each mirror withdrawn is
+forgotten. It answers `{ opened, written, connected, ended }`: whether the opening was taken (an all-zero nonce is
+not), every byte the side wrote as lowercase hex, whether its handshake passed, and whether the connection ended. Since
+a handshake is a pure function of its secret and its nonces, these vectors hold the handshake's frames and proofs, a
+version mismatch naming the listener's version, the refusals of a proof of another secret and of a frame longer than a
+handshake step, and a list update's withdrawal and the import's answer, byte for byte, for every binding of the engine.
+They cover `wire`.
+
 ## `unbound`
 
 Given `{ manifest }`, a manifest whose `services.consumes` holds ids in the string form or the object form

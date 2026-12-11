@@ -48,6 +48,7 @@ add_library(conformance_runner STATIC
     src/ops/want.c
     src/ops/want_states.c
     src/ops/wire.c
+    src/ops/wire_transcript.c
     src/ops/wire_values.c
     src/report.c
     src/runner.c
