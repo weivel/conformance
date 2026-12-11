@@ -6,7 +6,7 @@
     "weivel"
   ],
   "standard": {
-    "version": 7,
+    "version": 8,
     "oldest": 1
   },
   "dependencies": [
@@ -23,8 +23,16 @@
       "at": [
         "github:1456093642"
       ],
-      "commit": "e23c004b4cc6b433fbf59093a7fe596f32abcae5",
+      "commit": "33b7aa6ff9a721873c9e782be95d8e35ea371084",
       "path": "siblings/standard"
+    },
+    {
+      "id": "git:c6dddbd02bad9654ed58cdb0feb360934d105dec",
+      "at": [
+        "github:321154"
+      ],
+      "commit": "0051b11c99779f8aa9ea912919c8421dea3e7a24",
+      "path": "siblings/libffi"
     }
   ]
 }
