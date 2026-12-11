@@ -6,6 +6,7 @@ set(expected
     "c extension .h"
     "c name CMakeLists.txt"
     "c pattern *.cmake"
+    "c pattern *.h.in"
     "c source-root src"
     "c test-root test"
     "c header-root include/weivel/c"
