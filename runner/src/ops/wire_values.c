@@ -489,10 +489,15 @@ static int is_list_or_null(const weivel_json_value *json) {
     return kind == WEIVEL_JSON_ARRAY || kind == WEIVEL_JSON_NULL;
 }
 
+/** Since wire version 3 TEXTS and BYTES carry their presence, so an empty list or string is held by a pointer. */
 static int build_texts(arena *owner, const weivel_json_value *json, size_t count, const void **pointer) {
-    const char **texts = take(owner, count * sizeof *texts);
+    const char **texts;
     size_t index;
-    if (texts == NULL || !is_list_or_null(json)) {
+    if (weivel_json_kind_of(json) == WEIVEL_JSON_NULL) {
+        return 1;
+    }
+    texts = take(owner, (count == 0 ? 1 : count) * sizeof *texts);
+    if (texts == NULL || weivel_json_kind_of(json) != WEIVEL_JSON_ARRAY) {
         return 0;
     }
     for (index = 0; index < count; index++) {
@@ -500,7 +505,7 @@ static int build_texts(arena *owner, const weivel_json_value *json, size_t count
             return 0;
         }
     }
-    *pointer = count == 0 ? NULL : texts;
+    *pointer = texts;
     return 1;
 }
 
@@ -530,8 +535,8 @@ static int build_bytes(arena *owner, const weivel_json_value *json, size_t *coun
         !wire_bytes_of_hex(owner, weivel_json_as_string(json), &bytes, count)) {
         return 0;
     }
-    *pointer = bytes;
-    return 1;
+    *pointer = *count == 0 ? take(owner, 1) : bytes;
+    return *pointer != NULL;
 }
 
 static int build_pointed(arena *owner, const weivel_standard_description *description, const built_kind *kind,
