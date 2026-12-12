@@ -8,17 +8,25 @@
 #define ENGINE_LARGE_BYTES (1024 * 1024)
 #define ENGINE_LARGE_WARMUP_CALLS 5
 #define ENGINE_LARGE_CALLS 100
+/** The served cap of non-blocking calls on one connection, spec 9.7, each in flight on a calling thread of its own. */
+#define ENGINE_PIPELINED_IN_FLIGHT 64
+#define ENGINE_PIPELINED_WARMUP_CALLS 50
+#define ENGINE_PIPELINED_CALLS 500
 
 /** What the engine's round trips between two driver processes read, in nanoseconds. */
 typedef struct engine_round_trips {
     double small_median;
     double small_p99;
     double large_median;
+    double callback_median;
+    /** Wall time over the calls made, so a slower engine reads higher, as every other row does. */
+    double pipelined_per_call;
 } engine_round_trips;
 
 /**
- * Measures the probe's `scalars`, then its `reflect` carrying ENGINE_LARGE_BYTES each way, called by a C caller through
- * a driver's stand-in on a C provider a driver serves in another process; 1 on success.
+ * Measures the probe's `scalars`, then its `reflect` carrying ENGINE_LARGE_BYTES each way, then a `visit` of `takes`
+ * that calls the listener it was lent back once, then `scalars` from ENGINE_PIPELINED_IN_FLIGHT threads at once, each
+ * called by a C caller through a driver's stand-in on a C provider a driver serves in another process; 1 on success.
  */
 int engine_round_trips_measure(engine_round_trips *result);
 

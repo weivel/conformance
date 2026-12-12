@@ -164,7 +164,8 @@ static void act_on_mirror(loop_side *side, const uint8_t *record, size_t length)
         }
     }
     side->api->mirrored(side->engine, mirror,
-                        standing ? WEIVEL_STANDARD_WIRE_ENGINE_MIRROR_ACTIVE : WEIVEL_STANDARD_WIRE_ENGINE_MIRROR_REFUSED);
+                        standing ? WEIVEL_STANDARD_WIRE_ENGINE_MIRROR_ACTIVE
+                                 : WEIVEL_STANDARD_WIRE_ENGINE_MIRROR_REFUSED);
 }
 
 static int act_on_outgoing(loop_pair *pair, loop_side *side, uint64_t connection) {
@@ -309,7 +310,7 @@ static int pair_make(loop_pair *pair, const probe *provider) {
     pair->taken = malloc(TAKE_CHUNK_BYTES);
     return api != NULL && pair->records != NULL && pair->taken != NULL && platform_random(secret, sizeof secret) &&
            side_make(&pair->exporter, api) && side_make(&pair->importer, api) &&
-           engine_probe_export(api, pair->exporter.engine, provider, &export_id, &pair->provider_id) &&
+           engine_probe_export(api, pair->exporter.engine, provider, NULL, &export_id, &pair->provider_id) &&
            api->contract(pair->importer.engine, ENGINE_PROBE_CAPABILITY, wire_probe_description(), NULL) ==
                WEIVEL_STANDARD_WIRE_ENGINE_DONE &&
            side_open(&pair->exporter, WEIVEL_STANDARD_WIRE_ENGINE_ROLE_ACCEPTED, export_id, secret) &&

@@ -24,12 +24,12 @@
 #define SERVER_EXIT_MILLISECONDS 10000u
 #define ROUND_TRIPS_DEADLINE_MILLISECONDS 60000u
 
-#define MEASURE_COUNT 8
+#define MEASURE_COUNT 10
 #define REQUIRED_MEASURE_COUNT 3
 #define PLATFORM_COUNT 3
 #define BUDGET_LINE_CAPACITY 256
 
-/** The bare transport's three measures, which every budget holds, then the engine's, which a budget may not hold yet. */
+/** The bare transport's three measures, which every budget holds, then the engine's, which a budget may not hold. */
 enum {
     ROUND_TRIP_64_MEDIAN,
     ROUND_TRIP_64_P99,
@@ -38,12 +38,15 @@ enum {
     ENGINE_ROUND_TRIP_64,
     ENGINE_ROUND_TRIP_64_P99,
     ENGINE_ROUND_TRIP_1MIB,
+    ENGINE_CALLBACK,
+    ENGINE_PIPELINED,
     ENGINE_OVER_TRANSPORT
 };
 
 static const char *const MEASURES[MEASURE_COUNT] = {
-    "round-trip-64-median", "round-trip-64-p99",    "round-trip-1mib-median", "engine-loopback",
-    "engine-round-trip-64", "engine-round-trip-64-p99", "engine-round-trip-1mib", "engine-over-transport"};
+    "round-trip-64-median",     "round-trip-64-p99",      "round-trip-1mib-median", "engine-loopback",
+    "engine-round-trip-64",     "engine-round-trip-64-p99", "engine-round-trip-1mib", "engine-callback",
+    "engine-pipelined",         "engine-over-transport"};
 static const char *const PLATFORMS[PLATFORM_COUNT] = {"linux", "windows", "macos"};
 
 typedef struct {
@@ -240,6 +243,8 @@ static int measure_engine(measurement *result) {
         result->nanoseconds[ENGINE_ROUND_TRIP_64] = round_trips.small_median;
         result->nanoseconds[ENGINE_ROUND_TRIP_64_P99] = round_trips.small_p99;
         result->nanoseconds[ENGINE_ROUND_TRIP_1MIB] = round_trips.large_median;
+        result->nanoseconds[ENGINE_CALLBACK] = round_trips.callback_median;
+        result->nanoseconds[ENGINE_PIPELINED] = round_trips.pipelined_per_call;
         result->nanoseconds[ENGINE_OVER_TRANSPORT] =
             round_trips.small_median / result->nanoseconds[ROUND_TRIP_64_MEDIAN];
     }
@@ -275,6 +280,9 @@ static void print_measurement(const measurement *result) {
     printf("engine_warmup_calls_small %d\n", ENGINE_WARMUP_CALLS);
     printf("engine_calls_large %d\n", ENGINE_LARGE_CALLS);
     printf("engine_warmup_calls_large %d\n", ENGINE_LARGE_WARMUP_CALLS);
+    printf("engine_pipelined_in_flight %d\n", ENGINE_PIPELINED_IN_FLIGHT);
+    printf("engine_pipelined_calls_per_thread %d\n", ENGINE_PIPELINED_CALLS);
+    printf("engine_pipelined_calls_a_second %.0f\n", 1e9 / result->nanoseconds[ENGINE_PIPELINED]);
     for (at = 0; at < MEASURE_COUNT; at++) {
         print_value(MEASURES[at], at, result->nanoseconds[at]);
     }

@@ -78,4 +78,22 @@ void platform_lock_release(platform_lock *lock);
 /** A no-op for NULL. */
 void platform_lock_destroy(platform_lock *lock);
 
+typedef struct platform_thread platform_thread;
+
+/** Runs `run(argument)` on a thread of its own; NULL when the system gave none. */
+platform_thread *platform_thread_start(void (*run)(void *argument), void *argument);
+
+/** Waits for the thread to return and frees it; a no-op for NULL. */
+void platform_thread_join(platform_thread *thread);
+
+/** Shut until opened once, after which every wait returns at once. */
+typedef struct platform_gate platform_gate;
+
+/** NULL when the system gave none. */
+platform_gate *platform_gate_create(void);
+void platform_gate_wait(platform_gate *gate);
+void platform_gate_open(platform_gate *gate);
+/** A no-op for NULL. */
+void platform_gate_destroy(platform_gate *gate);
+
 #endif

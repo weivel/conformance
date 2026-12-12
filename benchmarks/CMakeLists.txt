@@ -40,8 +40,9 @@ if(NOT MSVC)
 endif()
 
 set(cross_process_fixtures ${PROJECT_SOURCE_DIR}/test/fixtures/cross-process)
+set(every_row round-trip-1mib-median.*engine-loopback.*engine-round-trip-1mib.*engine-callback.*engine-pipelined)
 benchmark_test(cross_process_measure_prints_the_statistics weivel-benchmark-cross-process 0 measure ""
-    -DMUST_MATCH=round-trip-1mib-median.*engine-loopback.*engine-round-trip-1mib.*engine-over-transport)
+    -DMUST_MATCH=${every_row}.*engine-over-transport)
 benchmark_test(cross_process_gate_exits_over_budget weivel-benchmark-cross-process 1 gate
     ${cross_process_fixtures}/one-nanosecond.txt)
 benchmark_test(cross_process_gate_refuses_a_missing_budget weivel-benchmark-cross-process 2 gate
@@ -81,7 +82,7 @@ benchmark_test(cross_process_gate_reads_a_budget_with_crlf_line_ends weivel-benc
 
 set(bare_measures round-trip-64-median round-trip-64-p99 round-trip-1mib-median)
 set(engine_measures engine-loopback engine-round-trip-64 engine-round-trip-64-p99 engine-round-trip-1mib
-    engine-over-transport)
+    engine-callback engine-pipelined engine-over-transport)
 set(bare_lines)
 foreach(platform linux windows macos)
     foreach(measure IN LISTS bare_measures)
@@ -90,8 +91,9 @@ foreach(platform linux windows macos)
 endforeach()
 set(without_engine_budget ${CMAKE_CURRENT_BINARY_DIR}/cross-process-without-engine.txt)
 file(WRITE ${without_engine_budget} "${bare_lines}")
+set(unjudged budget.engine-loopback.none.*budget.engine-callback.none.*budget.engine-pipelined.none)
 benchmark_test(cross_process_gate_reports_an_engine_row_without_judging_it weivel-benchmark-cross-process 0 gate
-    ${without_engine_budget} -DMUST_MATCH=budget.engine-loopback.none.*budget.engine-over-transport.none)
+    ${without_engine_budget} -DMUST_MATCH=${unjudged}.*budget.engine-over-transport.none)
 set(engine_one_budget ${CMAKE_CURRENT_BINARY_DIR}/cross-process-engine-one.txt)
 set(engine_one_lines "${bare_lines}")
 foreach(platform linux windows macos)
@@ -100,8 +102,9 @@ foreach(platform linux windows macos)
     endforeach()
 endforeach()
 file(WRITE ${engine_one_budget} "${engine_one_lines}")
+set(over engine-loopback.[0-9]+.ns.is.over.*engine-callback.[0-9]+.ns.is.over.*engine-pipelined.[0-9]+.ns.is.over)
 benchmark_test(cross_process_gate_exits_over_an_engine_budget weivel-benchmark-cross-process 1 gate
-    ${engine_one_budget} -DMUST_MATCH=engine-loopback.[0-9]+.ns.is.over.*engine-over-transport.[0-9.]+.is.over)
+    ${engine_one_budget} -DMUST_MATCH=${over}.*engine-over-transport.[0-9.]+.is.over)
 set(engine_elsewhere_budget ${CMAKE_CURRENT_BINARY_DIR}/cross-process-engine-elsewhere.txt)
 file(WRITE ${engine_elsewhere_budget} "${bare_lines}engine-round-trip-64 ${another_platform} 1000000\n")
 benchmark_test(cross_process_gate_refuses_an_engine_row_without_this_platform weivel-benchmark-cross-process 2 gate

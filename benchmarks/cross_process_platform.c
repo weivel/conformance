@@ -261,6 +261,69 @@ void platform_lock_destroy(platform_lock *lock) {
     }
 }
 
+struct platform_thread {
+    HANDLE handle;
+    void (*run)(void *argument);
+    void *argument;
+};
+
+static DWORD WINAPI run_thread(LPVOID parameter) {
+    platform_thread *thread = parameter;
+    thread->run(thread->argument);
+    return 0;
+}
+
+platform_thread *platform_thread_start(void (*run)(void *argument), void *argument) {
+    platform_thread *thread = calloc(1, sizeof *thread);
+    if (thread == NULL) {
+        return NULL;
+    }
+    thread->run = run;
+    thread->argument = argument;
+    thread->handle = CreateThread(NULL, 0, run_thread, thread, 0, NULL);
+    if (thread->handle == NULL) {
+        free(thread);
+        return NULL;
+    }
+    return thread;
+}
+
+void platform_thread_join(platform_thread *thread) {
+    if (thread != NULL) {
+        WaitForSingleObject(thread->handle, INFINITE);
+        CloseHandle(thread->handle);
+        free(thread);
+    }
+}
+
+struct platform_gate {
+    HANDLE opened;
+};
+
+platform_gate *platform_gate_create(void) {
+    platform_gate *gate = calloc(1, sizeof *gate);
+    if (gate != NULL && (gate->opened = CreateEventW(NULL, TRUE, FALSE, NULL)) == NULL) {
+        free(gate);
+        gate = NULL;
+    }
+    return gate;
+}
+
+void platform_gate_wait(platform_gate *gate) {
+    WaitForSingleObject(gate->opened, INFINITE);
+}
+
+void platform_gate_open(platform_gate *gate) {
+    SetEvent(gate->opened);
+}
+
+void platform_gate_destroy(platform_gate *gate) {
+    if (gate != NULL) {
+        CloseHandle(gate->opened);
+        free(gate);
+    }
+}
+
 #else
 
 int platform_random(uint8_t *bytes, size_t length) {
@@ -445,6 +508,85 @@ void platform_lock_destroy(platform_lock *lock) {
     if (lock != NULL) {
         pthread_mutex_destroy(&lock->mutex);
         free(lock);
+    }
+}
+
+struct platform_thread {
+    pthread_t handle;
+    void (*run)(void *argument);
+    void *argument;
+};
+
+static void *run_thread(void *parameter) {
+    platform_thread *thread = parameter;
+    thread->run(thread->argument);
+    return NULL;
+}
+
+platform_thread *platform_thread_start(void (*run)(void *argument), void *argument) {
+    platform_thread *thread = calloc(1, sizeof *thread);
+    if (thread == NULL) {
+        return NULL;
+    }
+    thread->run = run;
+    thread->argument = argument;
+    if (pthread_create(&thread->handle, NULL, run_thread, thread) != 0) {
+        free(thread);
+        return NULL;
+    }
+    return thread;
+}
+
+void platform_thread_join(platform_thread *thread) {
+    if (thread != NULL) {
+        pthread_join(thread->handle, NULL);
+        free(thread);
+    }
+}
+
+struct platform_gate {
+    pthread_mutex_t mutex;
+    pthread_cond_t opened_signal;
+    int opened;
+};
+
+platform_gate *platform_gate_create(void) {
+    platform_gate *gate = calloc(1, sizeof *gate);
+    if (gate == NULL) {
+        return NULL;
+    }
+    if (pthread_mutex_init(&gate->mutex, NULL) != 0) {
+        free(gate);
+        return NULL;
+    }
+    if (pthread_cond_init(&gate->opened_signal, NULL) != 0) {
+        pthread_mutex_destroy(&gate->mutex);
+        free(gate);
+        return NULL;
+    }
+    return gate;
+}
+
+void platform_gate_wait(platform_gate *gate) {
+    pthread_mutex_lock(&gate->mutex);
+    while (!gate->opened) {
+        pthread_cond_wait(&gate->opened_signal, &gate->mutex);
+    }
+    pthread_mutex_unlock(&gate->mutex);
+}
+
+void platform_gate_open(platform_gate *gate) {
+    pthread_mutex_lock(&gate->mutex);
+    gate->opened = 1;
+    pthread_cond_broadcast(&gate->opened_signal);
+    pthread_mutex_unlock(&gate->mutex);
+}
+
+void platform_gate_destroy(platform_gate *gate) {
+    if (gate != NULL) {
+        pthread_cond_destroy(&gate->opened_signal);
+        pthread_mutex_destroy(&gate->mutex);
+        free(gate);
     }
 }
 

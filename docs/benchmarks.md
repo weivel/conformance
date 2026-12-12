@@ -29,7 +29,7 @@ round trips have taken 60 seconds, about fifty times a run on the slowest system
 run with 2 rather than hanging a gate that runs as a bare CI step.
 
 `benchmarks/cross-process.txt` holds the budgets, a line `<measure> <platform> <number>` each, the measure one of
-the three above or of the engine's five below and the platform `linux`, `windows` or `macos`, each pair once, the
+the three above or of the engine's seven below and the platform `linux`, `windows` or `macos`, each pair once, the
 fields one space apart and the number a plain decimal of at least 1 (no sign, exponent or hex), a CRLF line end read
 as a line end. The budgets are 2.5 times each platform's highest reading in CI's own Release measurements, the medians from the
 medians and the p99 from the p99, as the core's control call's were, and not the S-102 spike's figures on a workstation.
@@ -43,29 +43,36 @@ holds the committed lines in a Release build and skips in any other.
 
 ## The engine's rows
 
-The same program, run the same two ways, then measures the wire engine (`weivel/wire_engine.h`) on the probe contract
-of the standard's tests (`test/wire/probe.h`), the rows of spec 10.11 the kit owns, C to C. After the bare round trips
-it starts itself again as `serve-engine`, which makes one of the standard's drivers (`weivel/wire_driver.h`), exports
-the probe served by the engine through libffi and listens at a fresh endpoint with a fresh secret, as the bare server
-does; this side makes a driver of its own, connects, stands the probe's mirror and calls it through the driver's
-stand-in, each call answered before the next. `engine-round-trip-64` and `engine-round-trip-64-p99` are the median and
-p99 of 10,000 timed `scalars` calls after 1000 to warm up, `scalars` being the call a language's `engine-call` row
-makes; `engine-round-trip-1mib` is the median of 100 timed `reflect` calls after 5, each carrying a 1 MiB `bytes` in
-its sample and answered the same sample back, so 1 MiB crosses each way as in the bare row, the release of what it
-answered left out of the time. `engine-loopback` is the engine's own cost: two engines in this process on one thread,
-the bytes each writes fed straight to the other and each call the provider's engine hands its pool made on the same
-thread, so no transport, thread or wake is in it; it is the median of 10,000 `scalars` calls through the engine's
-staged `call` after 1000 to warm up. `engine-over-transport` is `engine-round-trip-64` over `round-trip-64-median`
-of the same run: what the engine and its driver add to the transport. The rows print after the bare three, in
-nanoseconds but for the ratio, printed to three places. The same 60 second watchdog guards the engine's calls, ending
-their connection, which answers every call waiting on it, and a server that does not end cleanly fails the run.
+The same program, run the same two ways, then measures the wire engine (`weivel/wire_engine.h`) on the probe contract of
+the standard's tests (`test/wire/probe.h`), the rows of spec 10.11 the kit owns, C to C. After the bare round trips it
+starts itself again as `serve-engine`, which makes one of the standard's drivers (`weivel/wire_driver.h`), exports one
+provider of the probe and of `takes` (`test/wire/kinds.h`), served by the engine through libffi, and listens at a fresh
+endpoint with a fresh secret, as the bare server does; this side makes a driver of its own, connects, stands the probe's
+mirror and calls it through the driver's stand-in, each call answered before the next. `engine-round-trip-64` and
+`engine-round-trip-64-p99` are the median and p99 of 10,000 timed `scalars` calls after 1000 to warm up, `scalars` being
+the call a language's `engine-call` row makes; `engine-round-trip-1mib` is the median of 100 timed `reflect` calls after
+5, each carrying a 1 MiB `bytes` in its sample and answered the same sample back, so 1 MiB crosses each way as in the
+bare row, the release of what it answered left out of the time. `engine-callback` is the median of 10,000 timed `visit`
+calls of `takes` after 1000, each handing a C listener across for one value, which the provider calls back across once
+before it answers, so a callback's round trip in the other direction is inside each call. `engine-pipelined` is 64
+threads, the served cap of non-blocking calls on one connection (spec 9.7), each making 500 `scalars` calls through the
+one connection after 50 to warm up, timed from when every thread has warmed up to when the last one ends, so up to 64
+calls are in flight at once and their frames queue behind one another both ways; it is reported as that wall time over
+the 32,000 calls, in nanoseconds a call, so a slower engine reads higher as on every other row, and its reciprocal
+prints beside the counts as `engine_pipelined_calls_a_second`. `engine-loopback` is the engine's own cost: two engines
+in this process on one thread, the bytes each writes fed straight to the other and each call the provider's engine hands
+its pool made on the same thread, so no transport, thread or wake is in it; it is the median of 10,000 `scalars` calls
+through the engine's staged `call` after 1000 to warm up. `engine-over-transport` is `engine-round-trip-64` over
+`round-trip-64-median` of the same run: what the engine and its driver add to the transport. The rows print after the
+bare three, in nanoseconds but for the ratio, printed to three places. The same 60 second watchdog guards the engine's
+calls, ending their connection, which answers every call waiting on it, and a server that does not end cleanly fails the
+run.
 
-No engine row has a budget yet (rev 23): each ships measured and reported with no line, and `gate` prints
-`budget <measure> none` for it and does not judge it. Its lines come once CI's Release runs have read every runner, 2.5
-times the slowest runner's highest reading for the four absolute rows, from the samples the commit that adds them
-lists. A row carried on any platform must be carried on this one, or the gate exits 2, so a row cannot be judged on
-one runner and silently skipped on another. Spec 10.11 of weivel's records also gives the kit `engine-callback` and
-`engine-pipelined`, which are not built yet.
+No engine row has a budget yet (rev 23): each ships measured and reported with no line, and `gate` prints `budget
+<measure> none` for it and does not judge it. Its lines come once CI's Release runs have read every runner, from the
+samples the commit that adds them lists, the six absolute rows taking 2.5 times the slowest runner's highest reading. A
+row carried on any platform must be carried on this one, or the gate exits 2, so a row cannot be judged on one runner
+and silently skipped on another.
 
 ## The language benchmark rows
 
@@ -88,7 +95,7 @@ Each of those five is over `engine-round-trip-64`. Three more are not over it: `
 `@blocking` C operation of the host called through the engine's `invoke`, over the same call through koffi's `async`;
 `engine-callback` (any language's file) is a listener lent across and called back once per call, over the kit's own
 `engine-callback`; and `engine-pipelined` (`typescript.txt`) is calls with 64 non-blocking calls in flight on one
-connection, the served cap, over the kit's own `engine-pipelined`, the kit's two rows not built yet. All of these
+connection, the served cap, over the kit's own `engine-pipelined`. All of these
 bounds live in the language's file under `benchmarks/`, and the budgets below state how each row is measured.
 
 ## Benchmark budgets
