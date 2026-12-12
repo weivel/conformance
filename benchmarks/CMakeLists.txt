@@ -26,8 +26,10 @@ benchmark_test(benchmark_gate_holds_the_committed_budget weivel-benchmark-contro
     -DRELEASE_ONLY=ON)
 set_tests_properties(benchmark_gate_holds_the_committed_budget PROPERTIES LABELS release-benchmark)
 
-add_executable(weivel-benchmark-cross-process cross_process.c cross_process_platform.c)
-target_link_libraries(weivel-benchmark-cross-process PRIVATE weivel_standard)
+add_executable(weivel-benchmark-cross-process cross_process.c cross_process_platform.c benchmark_samples.c
+    engine_loopback.c engine_probe.c engine_round_trip.c)
+target_link_libraries(weivel-benchmark-cross-process PRIVATE weivel_standard wire_probe_library)
+target_include_directories(weivel-benchmark-cross-process PRIVATE ${PROJECT_SOURCE_DIR}/siblings/standard/test/wire)
 if(NOT WIN32)
     target_link_libraries(weivel-benchmark-cross-process PRIVATE ${CMAKE_THREAD_LIBS_INIT})
 endif()
@@ -38,8 +40,9 @@ if(NOT MSVC)
 endif()
 
 set(cross_process_fixtures ${PROJECT_SOURCE_DIR}/test/fixtures/cross-process)
+set(every_row round-trip-1mib-median.*engine-loopback.*engine-round-trip-1mib.*engine-callback.*engine-pipelined)
 benchmark_test(cross_process_measure_prints_the_statistics weivel-benchmark-cross-process 0 measure ""
-    -DMUST_MATCH=round-trip-1mib-median)
+    -DMUST_MATCH=${every_row}.*engine-over-transport)
 benchmark_test(cross_process_gate_exits_over_budget weivel-benchmark-cross-process 1 gate
     ${cross_process_fixtures}/one-nanosecond.txt)
 benchmark_test(cross_process_gate_refuses_a_missing_budget weivel-benchmark-cross-process 2 gate
@@ -77,6 +80,36 @@ file(WRITE ${crlf_budget} "${crlf_lines}")
 benchmark_test(cross_process_gate_reads_a_budget_with_crlf_line_ends weivel-benchmark-cross-process 0 gate
     ${crlf_budget} -DMUST_MATCH=budget.round-trip-1mib-median)
 
+set(bare_measures round-trip-64-median round-trip-64-p99 round-trip-1mib-median)
+set(engine_measures engine-loopback engine-round-trip-64 engine-round-trip-64-p99 engine-round-trip-1mib
+    engine-callback engine-pipelined engine-over-transport)
+set(bare_lines)
+foreach(platform linux windows macos)
+    foreach(measure IN LISTS bare_measures)
+        string(APPEND bare_lines "${measure} ${platform} 60000000000\n")
+    endforeach()
+endforeach()
+set(without_engine_budget ${CMAKE_CURRENT_BINARY_DIR}/cross-process-without-engine.txt)
+file(WRITE ${without_engine_budget} "${bare_lines}")
+set(unjudged budget.engine-loopback.none.*budget.engine-callback.none.*budget.engine-pipelined.none)
+benchmark_test(cross_process_gate_reports_an_engine_row_without_judging_it weivel-benchmark-cross-process 0 gate
+    ${without_engine_budget} -DMUST_MATCH=${unjudged}.*budget.engine-over-transport.none)
+set(engine_one_budget ${CMAKE_CURRENT_BINARY_DIR}/cross-process-engine-one.txt)
+set(engine_one_lines "${bare_lines}")
+foreach(platform linux windows macos)
+    foreach(measure IN LISTS engine_measures)
+        string(APPEND engine_one_lines "${measure} ${platform} 1\n")
+    endforeach()
+endforeach()
+file(WRITE ${engine_one_budget} "${engine_one_lines}")
+set(over engine-loopback.[0-9]+.ns.is.over.*engine-callback.[0-9]+.ns.is.over.*engine-pipelined.[0-9]+.ns.is.over)
+benchmark_test(cross_process_gate_exits_over_an_engine_budget weivel-benchmark-cross-process 1 gate
+    ${engine_one_budget} -DMUST_MATCH=${over}.*engine-over-transport.[0-9.]+.is.over)
+set(engine_elsewhere_budget ${CMAKE_CURRENT_BINARY_DIR}/cross-process-engine-elsewhere.txt)
+file(WRITE ${engine_elsewhere_budget} "${bare_lines}engine-round-trip-64 ${another_platform} 1000000\n")
+benchmark_test(cross_process_gate_refuses_an_engine_row_without_this_platform weivel-benchmark-cross-process 2 gate
+    ${engine_elsewhere_budget} -DMUST_MATCH=holds.no.line.for.engine-round-trip-64)
+
 file(GLOB language_budgets CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/*.txt)
 list(REMOVE_ITEM language_budgets ${CMAKE_CURRENT_SOURCE_DIR}/budget.txt ${CMAKE_CURRENT_SOURCE_DIR}/cross-process.txt
     ${CMAKE_CURRENT_SOURCE_DIR}/CMakeLists.txt)
@@ -101,6 +134,8 @@ foreach(case
         missing-an-optional-gate-backend:described-call-jna.linux..is.missing
         missing-a-blocking-call-platform:blocking-call.macos..is.missing
         missing-an-engine-call-platform:engine-call.windows..is.missing
+        missing-an-engine-row-platform:engine-stand-in.windows..is.missing
+        unknown-engine-row:names.no.ratio.gate
         missing-a-noise-platform:worst-noise.macos..is.missing
         noise-without-platform:worst-noise.0.5678..names.no.known.margin
         unknown-gate:names.no.ratio.gate
@@ -124,6 +159,17 @@ add_test(NAME language_budget_refuses_a_binding_language_without_described_call
 add_test(NAME language_budget_accepts_a_language_exempt_from_binding_without_described_call
     COMMAND ${CMAKE_COMMAND} -DBUDGET=${language_budget_fixtures}/without-described-call.txt -DEXPECTED=valid
         -DLANGUAGE=c -DLANGUAGES=${PROJECT_SOURCE_DIR}/checks/languages.txt
+        -P ${PROJECT_SOURCE_DIR}/test/language_budget_test.cmake)
+foreach(language typescript rust)
+    add_test(NAME language_budget_accepts_every_engine_row_of_${language}
+        COMMAND ${CMAKE_COMMAND} -DBUDGET=${language_budget_fixtures}/engine-rows-of-${language}.txt -DEXPECTED=valid
+            -DLANGUAGE=${language} -DLANGUAGES=${PROJECT_SOURCE_DIR}/checks/languages.txt
+            -P ${PROJECT_SOURCE_DIR}/test/language_budget_test.cmake)
+endforeach()
+add_test(NAME language_budget_refuses_an_engine_row_of_another_language
+    COMMAND ${CMAKE_COMMAND} -DBUDGET=${language_budget_fixtures}/engine-row-of-another-language.txt -DEXPECTED=invalid
+        -DMUST_MATCH=names.engine-serve,.a.row.typescript.s.file.does.not.carry -DLANGUAGE=typescript
+        -DLANGUAGES=${PROJECT_SOURCE_DIR}/checks/languages.txt
         -P ${PROJECT_SOURCE_DIR}/test/language_budget_test.cmake)
 add_test(NAME language_budget_accepts_a_gate_per_backend
     COMMAND ${CMAKE_COMMAND} -DBUDGET=${language_budget_fixtures}/backends.txt -DEXPECTED=valid

@@ -1,4 +1,6 @@
+#include "benchmark_samples.h"
 #include "cross_process_platform.h"
+#include "engine_rows.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -22,12 +24,29 @@
 #define SERVER_EXIT_MILLISECONDS 10000u
 #define ROUND_TRIPS_DEADLINE_MILLISECONDS 60000u
 
-#define MEASURE_COUNT 3
+#define MEASURE_COUNT 10
+#define REQUIRED_MEASURE_COUNT 3
 #define PLATFORM_COUNT 3
 #define BUDGET_LINE_CAPACITY 256
 
-static const char *const MEASURES[MEASURE_COUNT] = {"round-trip-64-median", "round-trip-64-p99",
-                                                    "round-trip-1mib-median"};
+/** The bare transport's three measures, which every budget holds, then the engine's, which a budget may not hold. */
+enum {
+    ROUND_TRIP_64_MEDIAN,
+    ROUND_TRIP_64_P99,
+    ROUND_TRIP_1MIB_MEDIAN,
+    ENGINE_LOOPBACK,
+    ENGINE_ROUND_TRIP_64,
+    ENGINE_ROUND_TRIP_64_P99,
+    ENGINE_ROUND_TRIP_1MIB,
+    ENGINE_CALLBACK,
+    ENGINE_PIPELINED,
+    ENGINE_OVER_TRANSPORT
+};
+
+static const char *const MEASURES[MEASURE_COUNT] = {
+    "round-trip-64-median",     "round-trip-64-p99",      "round-trip-1mib-median", "engine-loopback",
+    "engine-round-trip-64",     "engine-round-trip-64-p99", "engine-round-trip-1mib", "engine-callback",
+    "engine-pipelined",         "engine-over-transport"};
 static const char *const PLATFORMS[PLATFORM_COUNT] = {"linux", "windows", "macos"};
 
 typedef struct {
@@ -147,16 +166,6 @@ static int warm_up(weivel_standard_wire_connection *connection, const frame *sen
     return memcmp(received->bytes, sent->bytes, sent->length) == 0;
 }
 
-static int compare_doubles(const void *left, const void *right) {
-    double difference = *(const double *)left - *(const double *)right;
-    return (difference > 0) - (difference < 0);
-}
-
-static double percentile(const double *sorted, int count, double fraction) {
-    int index = (int)ceil(fraction * count) - 1;
-    return sorted[index < 0 ? 0 : index];
-}
-
 /** Times each round trip of a warm connection; `samples` sorted on success. */
 static int time_round_trips(weivel_standard_wire_connection *connection, size_t payload_bytes, int warmup,
                             int count, double *samples) {
@@ -173,7 +182,7 @@ static int time_round_trips(weivel_standard_wire_connection *connection, size_t 
     weivel_standard_wire_buffer_release(&received);
     free(sent.bytes);
     if (usable) {
-        qsort(samples, (size_t)count, sizeof samples[0], compare_doubles);
+        samples_sort(samples, count);
     }
     return usable;
 }
@@ -186,9 +195,9 @@ static int measure_connection(weivel_standard_wire_connection *connection, measu
                                   small) &&
                  time_round_trips(connection, LARGE_PAYLOAD_BYTES, LARGE_WARMUP_ROUND_TRIPS, LARGE_ROUND_TRIPS, large);
     if (usable) {
-        result->nanoseconds[0] = percentile(small, SMALL_ROUND_TRIPS, 0.50);
-        result->nanoseconds[1] = percentile(small, SMALL_ROUND_TRIPS, 0.99);
-        result->nanoseconds[2] = percentile(large, LARGE_ROUND_TRIPS, 0.50);
+        result->nanoseconds[ROUND_TRIP_64_MEDIAN] = samples_percentile(small, SMALL_ROUND_TRIPS, 0.50);
+        result->nanoseconds[ROUND_TRIP_64_P99] = samples_percentile(small, SMALL_ROUND_TRIPS, 0.99);
+        result->nanoseconds[ROUND_TRIP_1MIB_MEDIAN] = samples_percentile(large, LARGE_ROUND_TRIPS, 0.50);
     }
     free(small);
     free(large);
@@ -213,17 +222,49 @@ static int measure_watched(weivel_standard_wire_connection *connection, measurem
     return usable;
 }
 
-static int measure_into(measurement *result) {
+static int measure_transport(measurement *result) {
     server_process server;
     weivel_standard_wire_connection *connection = NULL;
-    int usable = server_prepare(&server) && server_start(&server, serve) && connect_to(&server, &connection) &&
-                 measure_watched(connection, result);
+    int usable = server_prepare(&server) && server_start(&server, "serve", serve) &&
+                 connect_to(&server, &connection) && measure_watched(connection, result);
     weivel_standard_wire_connection_close(connection);
     if (!server_finish(&server, SERVER_EXIT_MILLISECONDS)) {
         fprintf(stderr, "the server did not end cleanly (exit %d)\n", server.exit_code);
         usable = 0;
     }
     return usable;
+}
+
+static int measure_engine(measurement *result) {
+    engine_round_trips round_trips;
+    int usable = engine_round_trips_measure(&round_trips) &&
+                 engine_loopback_measure(&result->nanoseconds[ENGINE_LOOPBACK]);
+    if (usable) {
+        result->nanoseconds[ENGINE_ROUND_TRIP_64] = round_trips.small_median;
+        result->nanoseconds[ENGINE_ROUND_TRIP_64_P99] = round_trips.small_p99;
+        result->nanoseconds[ENGINE_ROUND_TRIP_1MIB] = round_trips.large_median;
+        result->nanoseconds[ENGINE_CALLBACK] = round_trips.callback_median;
+        result->nanoseconds[ENGINE_PIPELINED] = round_trips.pipelined_per_call;
+        result->nanoseconds[ENGINE_OVER_TRANSPORT] =
+            round_trips.small_median / result->nanoseconds[ROUND_TRIP_64_MEDIAN];
+    }
+    return usable;
+}
+
+/**
+ * Measures the bare transport before the engine: on Linux and macOS each server is a fork, and the bare server is
+ * forked while this process still runs no thread of its own.
+ */
+static int measure_into(measurement *result) {
+    return measure_transport(result) && measure_engine(result);
+}
+
+static void print_value(const char *name, size_t at, double value) {
+    if (at == ENGINE_OVER_TRANSPORT) {
+        printf("%s %.3f\n", name, value);
+    } else {
+        printf("%s %.0f\n", name, value);
+    }
 }
 
 static void print_measurement(const measurement *result) {
@@ -235,8 +276,15 @@ static void print_measurement(const measurement *result) {
     printf("payload_bytes_large %d\n", LARGE_PAYLOAD_BYTES);
     printf("round_trips_large %d\n", LARGE_ROUND_TRIPS);
     printf("warmup_round_trips_large %d\n", LARGE_WARMUP_ROUND_TRIPS);
+    printf("engine_calls_small %d\n", ENGINE_CALLS);
+    printf("engine_warmup_calls_small %d\n", ENGINE_WARMUP_CALLS);
+    printf("engine_calls_large %d\n", ENGINE_LARGE_CALLS);
+    printf("engine_warmup_calls_large %d\n", ENGINE_LARGE_WARMUP_CALLS);
+    printf("engine_pipelined_in_flight %d\n", ENGINE_PIPELINED_IN_FLIGHT);
+    printf("engine_pipelined_calls_per_thread %d\n", ENGINE_PIPELINED_CALLS);
+    printf("engine_pipelined_calls_a_second %.0f\n", 1e9 / result->nanoseconds[ENGINE_PIPELINED]);
     for (at = 0; at < MEASURE_COUNT; at++) {
-        printf("%s %.0f\n", MEASURES[at], result->nanoseconds[at]);
+        print_value(MEASURES[at], at, result->nanoseconds[at]);
     }
 }
 
@@ -286,8 +334,9 @@ static int split_budget_line(char *line, char **fields) {
 }
 
 /**
- * Reads `<measure> <platform> <nanoseconds>`, keeping this platform's number; 0 for any other line. The number is a
- * plain decimal of at least 1, so a hex float or a figure that prints as 0 ns is refused rather than gated against.
+ * Reads `<measure> <platform> <number>`, nanoseconds or a ratio, keeping this platform's number; 0 for any other
+ * line. The number is a plain decimal of at least 1, so a hex float or a figure that prints as 0 is refused rather than
+ * gated against.
  */
 static int read_budget_line(char *line, budget *read) {
     char *fields[3];
@@ -321,7 +370,7 @@ static int read_budget_lines(FILE *file, const char *path, budget *read) {
             return 0;
         }
         if (!read_budget_line(line, read)) {
-            fprintf(stderr, "%s:%d must read <measure> <platform> <nanoseconds>, one space apart, the number a plain "
+            fprintf(stderr, "%s:%d must read <measure> <platform> <number>, one space apart, the number a plain "
                             "decimal of at least 1, each measure and platform known and given once\n", path, number);
             return 0;
         }
@@ -329,11 +378,26 @@ static int read_budget_lines(FILE *file, const char *path, budget *read) {
     return 1;
 }
 
+static int given_anywhere(const budget *read, int measure_at) {
+    int platform_at;
+    for (platform_at = 0; platform_at < PLATFORM_COUNT; platform_at++) {
+        if (read->given[measure_at][platform_at]) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/**
+ * Every bare measure needs this platform's line. An engine measure needs one only once any platform has one: it ships
+ * with none until CI has read every runner (rev 23), and once carried it is carried on every platform.
+ */
 static int holds_this_platform(const budget *read, const char *path) {
     int platform_at = index_of(PLATFORMS, PLATFORM_COUNT, platform_name());
     int measure_at;
     for (measure_at = 0; measure_at < MEASURE_COUNT; measure_at++) {
-        if (!read->given[measure_at][platform_at]) {
+        int required = measure_at < REQUIRED_MEASURE_COUNT || given_anywhere(read, measure_at);
+        if (required && !read->given[measure_at][platform_at]) {
             fprintf(stderr, "%s holds no line for %s on %s\n", path, MEASURES[measure_at], platform_name());
             return 0;
         }
@@ -378,23 +442,29 @@ static int run_gate(const char *budget_path) {
     }
     print_measurement(&result);
     for (at = 0; at < MEASURE_COUNT; at++) {
-        printf("budget %s %.0f\n", MEASURES[at], allowed.nanoseconds[at]);
+        if (!given_anywhere(&allowed, (int)at)) {
+            printf("budget %s none\n", MEASURES[at]);
+            continue;
+        }
+        printf("budget ");
+        print_value(MEASURES[at], at, allowed.nanoseconds[at]);
         if (result.nanoseconds[at] > allowed.nanoseconds[at]) {
-            fprintf(stderr, "%s %.0f ns is over the budget of %.0f ns\n", MEASURES[at], result.nanoseconds[at],
-                    allowed.nanoseconds[at]);
+            fprintf(stderr, at == ENGINE_OVER_TRANSPORT ? "%s %.3f is over its budget of %.3f\n"
+                                                        : "%s %.0f ns is over the budget of %.0f ns\n",
+                    MEASURES[at], result.nanoseconds[at], allowed.nanoseconds[at]);
             over = 1;
         }
     }
     return over ? EXIT_OVER_BUDGET : 0;
 }
 
-static int run_server(const char *endpoint) {
+static int run_server(const char *endpoint, server_serve serving) {
     uint8_t secret[SERVER_SECRET_BYTES];
     if (!server_secret_from_environment(secret)) {
         fprintf(stderr, "the server was handed no secret in %s\n", SERVER_SECRET_VARIABLE);
         return EXIT_UNUSABLE;
     }
-    return serve(endpoint, secret) ? 0 : EXIT_UNUSABLE;
+    return serving(endpoint, secret) ? 0 : EXIT_UNUSABLE;
 }
 
 int main(int argument_count, char **arguments) {
@@ -405,7 +475,10 @@ int main(int argument_count, char **arguments) {
         return run_gate(arguments[2]);
     }
     if (argument_count == 3 && strcmp(arguments[1], "serve") == 0) {
-        return run_server(arguments[2]);
+        return run_server(arguments[2], serve);
+    }
+    if (argument_count == 3 && strcmp(arguments[1], "serve-engine") == 0) {
+        return run_server(arguments[2], engine_serve);
     }
     fprintf(stderr, "usage: weivel-benchmark-cross-process measure | gate <budget-file>\n");
     return EXIT_UNUSABLE;

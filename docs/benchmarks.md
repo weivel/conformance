@@ -28,9 +28,10 @@ connection closes fails the run. A read has no deadline of its own, so a watchdo
 round trips have taken 60 seconds, about fifty times a run on the slowest system measured, and a hung server ends the
 run with 2 rather than hanging a gate that runs as a bare CI step.
 
-`benchmarks/cross-process.txt` holds the budgets, a line `<measure> <platform> <nanoseconds>` each, the measure one
-of the three above and the platform `linux`, `windows` or `macos`, each pair once, the fields one space apart and
-the number a plain decimal of at least 1 (no sign, exponent or hex), a CRLF line end read as a line end. The budgets are 2.5 times each platform's highest reading in CI's own Release measurements, the medians from the
+`benchmarks/cross-process.txt` holds the budgets, a line `<measure> <platform> <number>` each, the measure one of
+the three above or of the engine's seven below and the platform `linux`, `windows` or `macos`, each pair once, the
+fields one space apart and the number a plain decimal of at least 1 (no sign, exponent or hex), a CRLF line end read
+as a line end. The budgets are 2.5 times each platform's highest reading in CI's own Release measurements, the medians from the
 medians and the p99 from the p99, as the core's control call's were, and not the S-102 spike's figures on a workstation.
 They come from the standard's drift job of 2026-12-10 and 2026-12-11 (run 48655161918, two attempts): Linux 18.3 and
 20.6 us median, 26.7 and 31.6 us p99, 129 and 188 us for 1 MiB; Windows 24.1 and 23.6 us, 42.8 and 40.4 us, 253 and
@@ -40,16 +41,62 @@ others' level. `cross_process_measure_prints_the_statistics` runs in every build
 exercises the server, the handshake and the echo on all three systems, and `cross_process_gate_holds_the_committed_budget`
 holds the committed lines in a Release build and skips in any other.
 
+## The engine's rows
+
+The same program, run the same two ways, then measures the wire engine (`weivel/wire_engine.h`) on the probe contract of
+the standard's tests (`test/wire/probe.h`), the rows of spec 10.11 the kit owns, C to C. After the bare round trips it
+starts itself again as `serve-engine`, which makes one of the standard's drivers (`weivel/wire_driver.h`), exports one
+provider of the probe and of `takes` (`test/wire/kinds.h`), served by the engine through libffi, and listens at a fresh
+endpoint with a fresh secret, as the bare server does; this side makes a driver of its own, connects, stands the probe's
+mirror and calls it through the driver's stand-in, each call answered before the next. `engine-round-trip-64` and
+`engine-round-trip-64-p99` are the median and p99 of 10,000 timed `scalars` calls after 1000 to warm up, `scalars` being
+the call a language's `engine-call` row makes; `engine-round-trip-1mib` is the median of 100 timed `reflect` calls after
+5, each carrying a 1 MiB `bytes` in its sample and answered the same sample back, so 1 MiB crosses each way as in the
+bare row, the release of what it answered left out of the time. `engine-callback` is the median of 10,000 timed `visit`
+calls of `takes` after 1000, each handing a C listener across for one value, which the provider calls back across once
+before it answers, so a callback's round trip in the other direction is inside each call. `engine-pipelined` is 64
+threads, the served cap of non-blocking calls on one connection (spec 9.7), each making 500 `scalars` calls through the
+one connection after 50 to warm up, timed from when every thread has warmed up to when the last one ends, so up to 64
+calls are in flight at once and their frames queue behind one another both ways; it is reported as that wall time over
+the 32,000 calls, in nanoseconds a call, so a slower engine reads higher as on every other row, and its reciprocal
+prints beside the counts as `engine_pipelined_calls_a_second`. `engine-loopback` is the engine's own cost: two engines
+in this process on one thread, the bytes each writes fed straight to the other and each call the provider's engine hands
+its pool made on the same thread, so no transport, thread or wake is in it; it is the median of 10,000 `scalars` calls
+through the engine's staged `call` after 1000 to warm up. `engine-over-transport` is `engine-round-trip-64` over
+`round-trip-64-median` of the same run: what the engine and its driver add to the transport. The rows print after the
+bare three, in nanoseconds but for the ratio, printed to three places. The same 60 second watchdog guards the engine's
+calls, ending their connection, which answers every call waiting on it, and a server that does not end cleanly fails the
+run.
+
+No engine row has a budget yet (rev 23): each ships measured and reported with no line, and `gate` prints `budget
+<measure> none` for it and does not judge it. Its lines come once CI's Release runs have read every runner, from the
+samples the commit that adds them lists, the six absolute rows taking 2.5 times the slowest runner's highest reading. A
+row carried on any platform must be carried on this one, or the gate exits 2, so a row cannot be judged on one runner
+and silently skipped on another.
+
 ## The language benchmark rows
 
 Beside `control-call`, a language that binds descriptions carries the `described-call` row, and a language that moves a
 blocking call off its calling thread carries `blocking-call`: the described fixture's walker `wait` through a bound
 object, over the same `wait` called directly. A language that drives the wire engine (`weivel/wire_engine.h`) through a
-binding of its own carries `engine-call`: the probe contract's `scalars` called by a consumer of that language on a
-provider of that language in another process, both through the language's engine binding and whatever moves records
-between the engine and the language (TypeScript's pump), over the same call C to C between two of the standard's driver
-processes (`weivel/wire_driver.h`) on the same runner. All of these bounds live in the language's file under
-`benchmarks/`, and the budgets below state how each row is measured.
+binding of its own carries the engine rows of spec 10.11 that its file is given, each a call through the language's
+engine binding and whatever moves records between the engine and the language (TypeScript's pump), over the kit's C
+to C measure of the same call on the same runner (the engine's rows above):
+
+| Row | File | A call of the probe contract's `scalars` |
+| --- | --- | --- |
+| `engine-call` | `typescript.txt` | by a consumer of the language on a provider of the language in another process |
+| `engine-call-to-c` | `typescript.txt` | by a consumer of the language on a C provider in a C host program |
+| `engine-stand-in` | `typescript.txt`, `rust.txt` | by a C caller in the language's host, through a stand-in, on a C provider in another process |
+| `engine-run` | `typescript.txt`, `rust.txt` | by a C caller in another process on a C provider in the language's host |
+| `engine-serve` | `rust.txt` | by a C caller in another process on a Rust `Methods` provider served HOST_NATIVE |
+
+Each of those five is over `engine-round-trip-64`. Three more are not over it: `engine-invoke` (`typescript.txt`) is a
+`@blocking` C operation of the host called through the engine's `invoke`, over the same call through koffi's `async`;
+`engine-callback` (any language's file) is a listener lent across and called back once per call, over the kit's own
+`engine-callback`; and `engine-pipelined` (`typescript.txt`) is calls with 64 non-blocking calls in flight on one
+connection, the served cap, over the kit's own `engine-pipelined`. All of these
+bounds live in the language's file under `benchmarks/`, and the budgets below state how each row is measured.
 
 ## Benchmark budgets
 
@@ -82,10 +129,11 @@ fields separated by one space:
   that calls a `@blocking` operation off its calling thread: the described fixture's walker `wait` through the bound
   object a consumer resolved, each call awaited before the next, over the same `wait` called directly on the calling
   thread. It is optional, carried by a language whose binding moves a blocking call off its calling thread, and on
-  every platform of every backend once carried. `engine-call` is optional too, carried by a language that drives the
-  engine, and on every platform of every backend once carried; each sample is the median of 10,000 timed round trips
-  after 1000 to warm up, each call answered before the next, over the C to C median taken the same way in the same job.
-  No line of it is guessed (rev 23): a language binding the engine first ships the row measured and reported with no
+  every platform of every backend once carried. Every engine row is optional too, carried only in a file the table
+  above gives it (`language_budget_of_<language>_is_well_formed` refuses it in any other), and on every platform of
+  every backend once carried; each sample of a row of single calls is the median of 10,000 timed round trips after
+  1000 to warm up, each call answered before the next, over the C to C median taken the same way in the same job.
+  No line of one is guessed (rev 23): a language binding the engine first ships the row measured and reported with no
   line, so its gate reports without judging, and the commit that adds the lines once CI has measured every platform
   lists the samples, each line the highest ratio read there, which `ratio-margin` then bounds as it bounds every other
   ratio.

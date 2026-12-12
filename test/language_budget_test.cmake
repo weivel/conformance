@@ -5,7 +5,8 @@
 # backend a file names carries both required ratio gates on every platform; a file names a backend on every ratio gate
 # or on none. An optional ratio gate need not appear, and once it appears on one platform or backend it appears on every
 # platform of every backend the file names. Given the language, `described-call` is required unless the languages list
-# exempts the language from `description/binding`, since every other language binds descriptions.
+# exempts the language from `description/binding`, since every other language binds descriptions, and an engine row
+# spec 10.11 gives only some languages' files is refused in any other language's.
 
 cmake_minimum_required(VERSION 3.15)
 
@@ -14,7 +15,8 @@ if(DEFINED LANGUAGE)
     file(STRINGS "${LANGUAGES}" language_lines)
     set(binds_descriptions TRUE)
     foreach(language_line IN LISTS language_lines)
-        string(REGEX REPLACE "$" "" language_line "${language_line}")
+        string(REGEX REPLACE "
+$" "" language_line "${language_line}")
         if(language_line STREQUAL "${LANGUAGE} layer-exempt description/binding")
             set(binds_descriptions FALSE)
         endif()
@@ -23,7 +25,12 @@ if(DEFINED LANGUAGE)
         list(APPEND ratio_gates described-call)
     endif()
 endif()
-set(ratio_gate_name "^(control-call|library-call|described-call|blocking-call|engine-call)(-[a-z0-9]+)?$")
+set(ratio_gate_name "^(control-call|library-call|described-call|blocking-call|engine-call-to-c|engine-callback|\
+engine-call|engine-stand-in|engine-run|engine-invoke|engine-serve|engine-pipelined)(-[a-z0-9]+)?$")
+set(engine_rows_of_some engine-call engine-call-to-c engine-stand-in engine-run engine-invoke engine-serve
+    engine-pipelined)
+set(engine_rows_of_typescript engine-call engine-call-to-c engine-stand-in engine-run engine-invoke engine-pipelined)
+set(engine_rows_of_rust engine-stand-in engine-run engine-serve)
 set(named_bases "")
 set(noise_bounds quiet-noise worst-noise noise-margin)
 set(platforms linux windows macos)
@@ -46,6 +53,7 @@ else()
         list(LENGTH fields count)
         set(key "")
         set(value "")
+        set(base "")
         if(count EQUAL 3)
             list(GET fields 0 name)
             list(GET fields 1 platform)
@@ -55,11 +63,15 @@ else()
                 set(known TRUE)
             elseif(name MATCHES "${ratio_gate_name}")
                 set(known TRUE)
+                set(base "${CMAKE_MATCH_1}")
                 list(APPEND backends "backend${CMAKE_MATCH_2}")
-                list(APPEND named_bases "${CMAKE_MATCH_1}")
+                list(APPEND named_bases "${base}")
             endif()
             if(NOT known)
                 list(APPEND problems "'${line}' names no ratio gate or noise bound")
+            elseif(DEFINED LANGUAGE AND base IN_LIST engine_rows_of_some
+                    AND NOT base IN_LIST engine_rows_of_${LANGUAGE})
+                list(APPEND problems "'${line}' names ${base}, a row ${LANGUAGE}'s file does not carry")
             elseif(NOT platform IN_LIST platforms)
                 list(APPEND problems "'${line}' names no known platform")
             else()
