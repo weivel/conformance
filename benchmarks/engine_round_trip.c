@@ -406,22 +406,47 @@ static int time_pipelined(const probe *mirror, double *per_call) {
     return usable && began > 0 && *per_call > 0;
 }
 
-static int measure_calls(const mirrors *stood, engine_round_trips *result) {
-    double *small = malloc(sizeof(double) * ENGINE_CALLS);
-    double *large = malloc(sizeof(double) * ENGINE_LARGE_CALLS);
-    double *callbacks = malloc(sizeof(double) * ENGINE_CALLS);
-    int usable = small != NULL && large != NULL && callbacks != NULL && time_scalars(stood->probe, small) &&
-                 time_reflect(stood->probe, large) && time_callbacks(stood->takes, callbacks) &&
-                 time_pipelined(stood->probe, &result->pipelined_per_call);
-    if (usable) {
-        result->small_median = samples_percentile(small, ENGINE_CALLS, 0.50);
-        result->small_p99 = samples_percentile(small, ENGINE_CALLS, 0.99);
-        result->large_median = samples_percentile(large, ENGINE_LARGE_CALLS, 0.50);
-        result->callback_median = samples_percentile(callbacks, ENGINE_CALLS, 0.50);
+/** The sample buffers one repetition's rows are timed into. */
+typedef struct call_samples {
+    double *small;
+    double *large;
+    double *callbacks;
+} call_samples;
+
+static int measure_repetition(const mirrors *stood, call_samples *samples, engine_round_trips *result, int repetition) {
+    if (!time_scalars(stood->probe, samples->small) || !time_reflect(stood->probe, samples->large) ||
+        !time_callbacks(stood->takes, samples->callbacks)) {
+        return 0;
     }
-    free(small);
-    free(large);
-    free(callbacks);
+    result->small_median[repetition] = samples_percentile(samples->small, ENGINE_CALLS, 0.50);
+    result->small_p99[repetition] = samples_percentile(samples->small, ENGINE_CALLS, 0.99);
+    result->large_median[repetition] = samples_percentile(samples->large, ENGINE_LARGE_CALLS, 0.50);
+    result->callback_median[repetition] = samples_percentile(samples->callbacks, ENGINE_CALLS, 0.50);
+    return 1;
+}
+
+/**
+ * Takes the single calls' rows in turn within each repetition, so a row's repetitions spread over the run, as its
+ * noise does, then every repetition of the pipelined row: once 64 threads have called, a single call read about half
+ * again as slow on Windows, so a repetition after one would measure another state than the first.
+ */
+static int measure_calls(const mirrors *stood, engine_round_trips *result) {
+    call_samples samples;
+    int usable;
+    int repetition;
+    samples.small = malloc(sizeof(double) * ENGINE_CALLS);
+    samples.large = malloc(sizeof(double) * ENGINE_LARGE_CALLS);
+    samples.callbacks = malloc(sizeof(double) * ENGINE_CALLS);
+    usable = samples.small != NULL && samples.large != NULL && samples.callbacks != NULL;
+    for (repetition = 0; usable && repetition < REPETITIONS; repetition++) {
+        usable = measure_repetition(stood, &samples, result, repetition);
+    }
+    for (repetition = 0; usable && repetition < REPETITIONS; repetition++) {
+        usable = time_pipelined(stood->probe, &result->pipelined_per_call[repetition]);
+    }
+    free(samples.small);
+    free(samples.large);
+    free(samples.callbacks);
     return usable;
 }
 

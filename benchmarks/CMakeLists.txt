@@ -16,7 +16,8 @@ function(benchmark_test name program expected_exit mode budget)
     set_tests_properties(${name} PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
 endfunction()
 
-benchmark_test(benchmark_measure_prints_the_statistics weivel-benchmark-control-call 0 measure "" -DMUST_MATCH=median_nanoseconds)
+benchmark_test(benchmark_measure_prints_the_statistics weivel-benchmark-control-call 0 measure "" -DMUST_MATCH=median_nanoseconds
+    -DREPORTS_THE_FASTEST=ON)
 benchmark_test(benchmark_gate_exits_over_budget weivel-benchmark-control-call 1 gate ${benchmark_fixtures}/one-nanosecond.txt)
 benchmark_test(benchmark_gate_refuses_a_missing_budget weivel-benchmark-control-call 2 gate ${benchmark_fixtures}/no-such-budget.txt)
 foreach(fixture not-a-number wrong-key trailing-junk empty infinite)
@@ -42,7 +43,7 @@ endif()
 set(cross_process_fixtures ${PROJECT_SOURCE_DIR}/test/fixtures/cross-process)
 set(every_row round-trip-1mib-median.*engine-loopback.*engine-round-trip-1mib.*engine-callback.*engine-pipelined)
 benchmark_test(cross_process_measure_prints_the_statistics weivel-benchmark-cross-process 0 measure ""
-    -DMUST_MATCH=${every_row}.*engine-over-transport)
+    -DMUST_MATCH=${every_row}.*engine-over-transport -DREPORTS_THE_FASTEST=ON)
 benchmark_test(cross_process_gate_exits_over_budget weivel-benchmark-cross-process 1 gate
     ${cross_process_fixtures}/one-nanosecond.txt)
 benchmark_test(cross_process_gate_refuses_a_missing_budget weivel-benchmark-cross-process 2 gate

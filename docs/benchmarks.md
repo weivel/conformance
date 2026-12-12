@@ -4,13 +4,18 @@
 
 `weivel-benchmark-control-call measure` prints the median, p99 and spread of one `weivel_get_service` on a warm core;
 `gate <budget-file>` exits 1 when the median is over `benchmarks/budget.txt`, and 2 when the budget is missing or
-malformed or nothing was measured. It warms with 200000 calls, then times 2000 batches of 1000 calls. A timing verdict
-from an unoptimised build means nothing, so the committed-budget test runs in a Release build only and skips elsewhere.
+malformed or nothing was measured. A repetition makes a core of its own, warms it with 200000 calls, then times 2000
+batches of 1000 calls. It runs 5 repetitions, each from a cold core, and every statistic reports the lowest of its 5
+(rev 52), the gate judging that median; each statistic prints its repetitions on the line after it, `repetitions
+<statistic> <first> ... <fifth>`, after `repetitions_a_row 5` among the counts, and the spread is of the reported
+quartiles. A whole `measure` took about 2.6 seconds on a Windows workstation. A timing verdict from an unoptimised
+build means nothing, so the committed-budget test runs in a Release build only and skips elsewhere.
 
 The committed budget, `median_nanoseconds 360`, is 2.5 times the slowest CI runner's highest median. The core's
 drift job measured these medians in Release on 2026-11-12, four readings per runner over two runs: Windows 133.0 to
 143.9 ns, macOS 85 to 97 ns, Linux 63.2 to 69.3 ns. The factor is wide enough for runner noise and narrow enough that
-an added system call, allocation or sleep in the call path trips it.
+an added system call, allocation or sleep in the call path trips it. Those medians are single readings, taken before
+the median reported its fastest repetition, and the budget stands until CI's fastest repetitions reset it.
 
 ## The cross-process round trip benchmark
 
@@ -19,27 +24,43 @@ an added system call, allocation or sleep in the call path trips it.
 macOS, the program run again on Windows), which listens at a fresh endpoint, a socket in a new directory only this user may enter
 or a pipe named at random, and takes one connection whose handshake proves a fresh random 32-byte secret; the server
 then echoes every frame until the connection closes. The measuring side writes a whole `CALL` frame and reads the echo
-back, one round trip at a time: 1000 round trips of a 64-byte payload to warm up, then 10,000 timed, and 5 of a 1 MiB
+back, one round trip at a time: 200 round trips of a 64-byte payload to warm up, then 2,000 timed, and 5 of a 1 MiB
 payload, then 100 timed. It prints `round-trip-64-median`, `round-trip-64-p99` and `round-trip-1mib-median` in
 nanoseconds, one `key value` line each, after the counts and the platform. `gate <budget-file>` exits 1 when any of
 the three is over its budget, and 2 when the budget is missing, malformed or holds no line for one of the three on
 this platform, or when nothing was measured, the server included: a server that does not end cleanly once the
 connection closes fails the run. A read has no deadline of its own, so a watchdog interrupts the connection once the
-round trips have taken 60 seconds, about fifty times a run on the slowest system measured, and a hung server ends the
-run with 2 rather than hanging a gate that runs as a bare CI step.
+round trips have taken 60 seconds, and a hung server ends the run with 2 rather than hanging a gate that runs as a bare
+CI step.
 
-`benchmarks/cross-process.txt` holds the budgets, a line `<measure> <platform> <number>` each, the measure one of
-the three above or of the engine's seven below and the platform `linux`, `windows` or `macos`, each pair once, the
-fields one space apart and the number a plain decimal of at least 1 (no sign, exponent or hex), a CRLF line end read
-as a line end. The budgets are 2.5 times each platform's highest reading in CI's own Release measurements, the medians from the
+**Every row reports the fastest of its repetitions** (rev 52). A shared runner's noise only ever adds time, so a single
+reading makes a budget either flaky or, raised over every outlier, too loose to catch anything. The program measures
+each row 5 times in the one run, on the connection or engine pair it uses, each repetition warming up again as above,
+and reports the lowest of the 5; `gate` judges that. The single-call rows take 2,000 timed calls a repetition, so their
+5 together cost one reading of 10,000. A row's repetitions are spread over the run, the bare rows' two and the engine's
+single calls taking turns within each repetition, since the noise comes and goes in time. The p99 rows report the lowest
+of their 5 p99s rather than the p99 of the repetition whose median was fastest: each row is then its own fastest
+repetition by one rule, and the slow tail a noisy moment adds is exactly what that rule removes. `engine-over-transport`
+is the ratio of the two reported values, not a ratio of any one repetition. Each row but the ratio prints its
+repetitions on the line after it, `repetitions <measure> <first> ... <fifth>`, in the order taken, after
+`repetitions_a_row 5` among the counts. A whole `measure` took 9.6 to 11.1 seconds on a Windows workstation and 19 to 41
+seconds on Linux in Docker Desktop on the same machine, the slowest system measured, whose loaded run spent, by its
+readings, about 33 seconds of the engine's connection inside its 60 second watchdog, about what a single reading of
+10,000 calls a row cost there.
+
+`benchmarks/cross-process.txt` holds the budgets, a line `<measure> <platform> <number>` each, the measure one of the
+three above or of the engine's seven below and the platform `linux`, `windows` or `macos`, each pair once, the fields
+one space apart and the number a plain decimal of at least 1 (no sign, exponent or hex), a CRLF line end read as a line
+end. The budgets are 2.5 times each platform's highest reading in CI's own Release measurements, the medians from the
 medians and the p99 from the p99, as the core's control call's were, and not the S-102 spike's figures on a workstation.
-They come from the standard's drift job of 2026-12-10 and 2026-12-11 (run 48655161918, two attempts): Linux 18.3 and
-20.6 us median, 26.7 and 31.6 us p99, 129 and 188 us for 1 MiB; Windows 24.1 and 23.6 us, 42.8 and 40.4 us, 253 and
-247 us; macOS 12.0 to 14.0 us, 52 to 78 us and 190 to 216 us (run 48663551379), measured after the transport widened
-macOS's Unix socket buffers from their 8 KiB default to 256 KiB, which took its 1 MiB from 3.1 to 3.6 ms to the
-others' level. `cross_process_measure_prints_the_statistics` runs in every build, so CI
-exercises the server, the handshake and the echo on all three systems, and `cross_process_gate_holds_the_committed_budget`
-holds the committed lines in a Release build and skips in any other.
+They are single readings, taken before a row reported its fastest repetition, and stand until CI's fastest repetitions
+reset them. They come from the standard's drift job of 2026-12-10 and 2026-12-11 (run 48655161918, two attempts): Linux
+18.3 and 20.6 us median, 26.7 and 31.6 us p99, 129 and 188 us for 1 MiB; Windows 24.1 and 23.6 us, 42.8 and 40.4 us, 253
+and 247 us; macOS 12.0 to 14.0 us, 52 to 78 us and 190 to 216 us (run 48663551379), measured after the transport widened
+macOS's Unix socket buffers from their 8 KiB default to 256 KiB, which took its 1 MiB from 3.1 to 3.6 ms to the others'
+level. `cross_process_measure_prints_the_statistics` runs in every build, so CI exercises the server, the handshake and
+the echo on all three systems, and `cross_process_gate_holds_the_committed_budget` holds the committed lines in a
+Release build and skips in any other.
 
 ## The engine's rows
 
@@ -49,20 +70,22 @@ starts itself again as `serve-engine`, which makes one of the standard's drivers
 provider of the probe and of `takes` (`test/wire/kinds.h`), served by the engine through libffi, and listens at a fresh
 endpoint with a fresh secret, as the bare server does; this side makes a driver of its own, connects, stands the probe's
 mirror and calls it through the driver's stand-in, each call answered before the next. `engine-round-trip-64` and
-`engine-round-trip-64-p99` are the median and p99 of 10,000 timed `scalars` calls after 1000 to warm up, `scalars` being
+`engine-round-trip-64-p99` are the median and p99 of 2,000 timed `scalars` calls after 200 to warm up, `scalars` being
 the call a language's `engine-call` row makes; `engine-round-trip-1mib` is the median of 100 timed `reflect` calls after
 5, each carrying a 1 MiB `bytes` in its sample and answered the same sample back, so 1 MiB crosses each way as in the
-bare row, the release of what it answered left out of the time. `engine-callback` is the median of 10,000 timed `visit`
-calls of `takes` after 1000, each handing a C listener across for one value, which the provider calls back across once
+bare row, the release of what it answered left out of the time. `engine-callback` is the median of 2,000 timed `visit`
+calls of `takes` after 200, each handing a C listener across for one value, which the provider calls back across once
 before it answers, so a callback's round trip in the other direction is inside each call. `engine-pipelined` is 64
-threads, the served cap of non-blocking calls on one connection (spec 9.7), each making 500 `scalars` calls through the
-one connection after 50 to warm up, timed from when every thread has warmed up to when the last one ends, so up to 64
+threads, the served cap of non-blocking calls on one connection (spec 9.7), each making 100 `scalars` calls through the
+one connection after 10 to warm up, timed from when every thread has warmed up to when the last one ends, so up to 64
 calls are in flight at once and their frames queue behind one another both ways; it is reported as that wall time over
-the 32,000 calls, in nanoseconds a call, so a slower engine reads higher as on every other row, and its reciprocal
-prints beside the counts as `engine_pipelined_calls_a_second`. `engine-loopback` is the engine's own cost: two engines
-in this process on one thread, the bytes each writes fed straight to the other and each call the provider's engine hands
-its pool made on the same thread, so no transport, thread or wake is in it; it is the median of 10,000 `scalars` calls
-through the engine's staged `call` after 1000 to warm up. `engine-over-transport` is `engine-round-trip-64` over
+the 6,400 calls, in nanoseconds a call, so a slower engine reads higher as on every other row, and its reciprocal prints
+beside the counts as `engine_pipelined_calls_a_second`. Its 5 repetitions run after every repetition of the other engine
+rows: once 64 threads had called, a single call read about half again as slow on Windows, so a single call's repetition
+after one would measure another state than its first. `engine-loopback` is the engine's own cost: two engines in this
+process on one thread, the bytes each writes fed straight to the other and each call the provider's engine hands its
+pool made on the same thread, so no transport, thread or wake is in it; it is the median of 2,000 `scalars` calls
+through the engine's staged `call` after 200 to warm up. `engine-over-transport` is `engine-round-trip-64` over
 `round-trip-64-median` of the same run: what the engine and its driver add to the transport. The rows print after the
 bare three, in nanoseconds but for the ratio, printed to three places. The same 60 second watchdog guards the engine's
 calls, ending their connection, which answers every call waiting on it, and a server that does not end cleanly fails the
@@ -103,6 +126,11 @@ bounds live in the language's file under `benchmarks/`, and the budgets below st
 Every timing bound lives in this kit, so no implementation sets its own. `benchmarks/budget.txt` is the core's: one line,
 `median_nanoseconds <number>`, the median a Release build of the core's control call may take, held by
 `weivel-benchmark-control-call gate`.
+
+Every row, the kit's own and every language's, reports the fastest of several repetitions taken in the
+same job, and prints each repetition's value beside it (rev 52); a ratio of two such rows is the ratio of their fastest
+values. How many repetitions and how each is sampled is each harness's own, stated in its docs, as long as every
+repetition is measured the same way, and a bound is set from such fastest readings.
 
 A language implementation reads its bounds from `benchmarks/<language>.txt` of the kit commit it pins. Each line is
 fields separated by one space:
