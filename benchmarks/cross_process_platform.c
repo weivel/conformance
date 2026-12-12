@@ -28,6 +28,7 @@
 #endif
 
 #define ENDPOINT_NAME_BYTES 16
+#define SERVER_MODE_CAPACITY 32
 
 const char *platform_name(void) {
 #if defined(_WIN32)
@@ -75,7 +76,7 @@ static void write_hex(const uint8_t *bytes, size_t length, char *hex) {
     hex[length * 2] = '\0';
 }
 
-static int random_bytes(uint8_t *bytes, size_t length) {
+int platform_random(uint8_t *bytes, size_t length) {
     return BCryptGenRandom(NULL, bytes, (ULONG)length, BCRYPT_USE_SYSTEM_PREFERRED_RNG) >= 0;
 }
 
@@ -83,7 +84,7 @@ int server_prepare(server_process *server) {
     uint8_t name[ENDPOINT_NAME_BYTES];
     char hex[ENDPOINT_NAME_BYTES * 2 + 1];
     memset(server, 0, sizeof *server);
-    if (!random_bytes(name, sizeof name) || !random_bytes(server->secret, sizeof server->secret)) {
+    if (!platform_random(name, sizeof name) || !platform_random(server->secret, sizeof server->secret)) {
         return 0;
     }
     write_hex(name, sizeof name, hex);
@@ -91,14 +92,17 @@ int server_prepare(server_process *server) {
     return 1;
 }
 
-static int command_line(const server_process *server, wchar_t *program, wchar_t *command, size_t capacity) {
+static int command_line(const server_process *server, const char *mode, wchar_t *program, wchar_t *command,
+                        size_t capacity) {
     wchar_t endpoint[SERVER_ENDPOINT_CAPACITY];
+    wchar_t wide_mode[SERVER_MODE_CAPACITY];
     DWORD length = GetModuleFileNameW(NULL, program, MAX_PATH);
     if (length == 0 || length == MAX_PATH ||
-        MultiByteToWideChar(CP_UTF8, 0, server->endpoint, -1, endpoint, SERVER_ENDPOINT_CAPACITY) == 0) {
+        MultiByteToWideChar(CP_UTF8, 0, server->endpoint, -1, endpoint, SERVER_ENDPOINT_CAPACITY) == 0 ||
+        MultiByteToWideChar(CP_UTF8, 0, mode, -1, wide_mode, SERVER_MODE_CAPACITY) == 0) {
         return 0;
     }
-    return swprintf(command, capacity, L"\"%ls\" serve %ls", program, endpoint) > 0;
+    return swprintf(command, capacity, L"\"%ls\" %ls %ls", program, wide_mode, endpoint) > 0;
 }
 
 /** The secret crosses in the environment, which only this user's processes can read, and never on the command line. */
@@ -124,11 +128,11 @@ static int create_server(server_process *server, wchar_t *program, wchar_t *comm
     return 1;
 }
 
-int server_start(server_process *server, server_serve serve) {
+int server_start(server_process *server, const char *mode, server_serve serve) {
     wchar_t program[MAX_PATH];
-    wchar_t command[MAX_PATH + SERVER_ENDPOINT_CAPACITY + 16];
+    wchar_t command[MAX_PATH + SERVER_MODE_CAPACITY + SERVER_ENDPOINT_CAPACITY + 16];
     (void)serve;
-    server->started = command_line(server, program, command, sizeof command / sizeof command[0]) &&
+    server->started = command_line(server, mode, program, command, sizeof command / sizeof command[0]) &&
                       create_server(server, program, command);
     return server->started;
 }
@@ -230,9 +234,36 @@ void platform_watchdog_stop(platform_watchdog *watchdog) {
     free(watchdog);
 }
 
+struct platform_lock {
+    CRITICAL_SECTION section;
+};
+
+platform_lock *platform_lock_create(void) {
+    platform_lock *lock = calloc(1, sizeof *lock);
+    if (lock != NULL) {
+        InitializeCriticalSection(&lock->section);
+    }
+    return lock;
+}
+
+void platform_lock_acquire(platform_lock *lock) {
+    EnterCriticalSection(&lock->section);
+}
+
+void platform_lock_release(platform_lock *lock) {
+    LeaveCriticalSection(&lock->section);
+}
+
+void platform_lock_destroy(platform_lock *lock) {
+    if (lock != NULL) {
+        DeleteCriticalSection(&lock->section);
+        free(lock);
+    }
+}
+
 #else
 
-static int random_bytes(uint8_t *bytes, size_t length) {
+int platform_random(uint8_t *bytes, size_t length) {
     FILE *source = fopen("/dev/urandom", "rb");
     size_t read = source == NULL ? 0 : fread(bytes, 1, length, source);
     if (source != NULL) {
@@ -246,7 +277,7 @@ int server_prepare(server_process *server) {
     memset(server, 0, sizeof *server);
     snprintf(server->directory, sizeof server->directory, "%s/weivel-benchmark-XXXXXX",
              base == NULL || base[0] == '\0' ? "/tmp" : base);
-    if (!random_bytes(server->secret, sizeof server->secret) || mkdtemp(server->directory) == NULL) {
+    if (!platform_random(server->secret, sizeof server->secret) || mkdtemp(server->directory) == NULL) {
         server->directory[0] = '\0';
         return 0;
     }
@@ -254,8 +285,9 @@ int server_prepare(server_process *server) {
     return 1;
 }
 
-int server_start(server_process *server, server_serve serve) {
+int server_start(server_process *server, const char *mode, server_serve serve) {
     pid_t child;
+    (void)mode;
     fflush(NULL);
     child = fork();
     if (child == 0) {
@@ -386,6 +418,34 @@ void platform_watchdog_stop(platform_watchdog *watchdog) {
     pthread_cond_destroy(&watchdog->woken);
     pthread_mutex_destroy(&watchdog->lock);
     free(watchdog);
+}
+
+struct platform_lock {
+    pthread_mutex_t mutex;
+};
+
+platform_lock *platform_lock_create(void) {
+    platform_lock *lock = calloc(1, sizeof *lock);
+    if (lock != NULL && pthread_mutex_init(&lock->mutex, NULL) != 0) {
+        free(lock);
+        lock = NULL;
+    }
+    return lock;
+}
+
+void platform_lock_acquire(platform_lock *lock) {
+    pthread_mutex_lock(&lock->mutex);
+}
+
+void platform_lock_release(platform_lock *lock) {
+    pthread_mutex_unlock(&lock->mutex);
+}
+
+void platform_lock_destroy(platform_lock *lock) {
+    if (lock != NULL) {
+        pthread_mutex_destroy(&lock->mutex);
+        free(lock);
+    }
 }
 
 #endif

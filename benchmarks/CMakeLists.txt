@@ -26,8 +26,10 @@ benchmark_test(benchmark_gate_holds_the_committed_budget weivel-benchmark-contro
     -DRELEASE_ONLY=ON)
 set_tests_properties(benchmark_gate_holds_the_committed_budget PROPERTIES LABELS release-benchmark)
 
-add_executable(weivel-benchmark-cross-process cross_process.c cross_process_platform.c)
-target_link_libraries(weivel-benchmark-cross-process PRIVATE weivel_standard)
+add_executable(weivel-benchmark-cross-process cross_process.c cross_process_platform.c benchmark_samples.c
+    engine_loopback.c engine_probe.c engine_round_trip.c)
+target_link_libraries(weivel-benchmark-cross-process PRIVATE weivel_standard wire_probe_library)
+target_include_directories(weivel-benchmark-cross-process PRIVATE ${PROJECT_SOURCE_DIR}/siblings/standard/test/wire)
 if(NOT WIN32)
     target_link_libraries(weivel-benchmark-cross-process PRIVATE ${CMAKE_THREAD_LIBS_INIT})
 endif()
@@ -39,7 +41,7 @@ endif()
 
 set(cross_process_fixtures ${PROJECT_SOURCE_DIR}/test/fixtures/cross-process)
 benchmark_test(cross_process_measure_prints_the_statistics weivel-benchmark-cross-process 0 measure ""
-    -DMUST_MATCH=round-trip-1mib-median)
+    -DMUST_MATCH=round-trip-1mib-median.*engine-loopback.*engine-round-trip-1mib.*engine-over-transport)
 benchmark_test(cross_process_gate_exits_over_budget weivel-benchmark-cross-process 1 gate
     ${cross_process_fixtures}/one-nanosecond.txt)
 benchmark_test(cross_process_gate_refuses_a_missing_budget weivel-benchmark-cross-process 2 gate
@@ -76,6 +78,34 @@ endforeach()
 file(WRITE ${crlf_budget} "${crlf_lines}")
 benchmark_test(cross_process_gate_reads_a_budget_with_crlf_line_ends weivel-benchmark-cross-process 0 gate
     ${crlf_budget} -DMUST_MATCH=budget.round-trip-1mib-median)
+
+set(bare_measures round-trip-64-median round-trip-64-p99 round-trip-1mib-median)
+set(engine_measures engine-loopback engine-round-trip-64 engine-round-trip-64-p99 engine-round-trip-1mib
+    engine-over-transport)
+set(bare_lines)
+foreach(platform linux windows macos)
+    foreach(measure IN LISTS bare_measures)
+        string(APPEND bare_lines "${measure} ${platform} 60000000000\n")
+    endforeach()
+endforeach()
+set(without_engine_budget ${CMAKE_CURRENT_BINARY_DIR}/cross-process-without-engine.txt)
+file(WRITE ${without_engine_budget} "${bare_lines}")
+benchmark_test(cross_process_gate_reports_an_engine_row_without_judging_it weivel-benchmark-cross-process 0 gate
+    ${without_engine_budget} -DMUST_MATCH=budget.engine-loopback.none.*budget.engine-over-transport.none)
+set(engine_one_budget ${CMAKE_CURRENT_BINARY_DIR}/cross-process-engine-one.txt)
+set(engine_one_lines "${bare_lines}")
+foreach(platform linux windows macos)
+    foreach(measure IN LISTS engine_measures)
+        string(APPEND engine_one_lines "${measure} ${platform} 1\n")
+    endforeach()
+endforeach()
+file(WRITE ${engine_one_budget} "${engine_one_lines}")
+benchmark_test(cross_process_gate_exits_over_an_engine_budget weivel-benchmark-cross-process 1 gate
+    ${engine_one_budget} -DMUST_MATCH=engine-loopback.[0-9]+.ns.is.over.*engine-over-transport.[0-9.]+.is.over)
+set(engine_elsewhere_budget ${CMAKE_CURRENT_BINARY_DIR}/cross-process-engine-elsewhere.txt)
+file(WRITE ${engine_elsewhere_budget} "${bare_lines}engine-round-trip-64 ${another_platform} 1000000\n")
+benchmark_test(cross_process_gate_refuses_an_engine_row_without_this_platform weivel-benchmark-cross-process 2 gate
+    ${engine_elsewhere_budget} -DMUST_MATCH=holds.no.line.for.engine-round-trip-64)
 
 file(GLOB language_budgets CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/*.txt)
 list(REMOVE_ITEM language_budgets ${CMAKE_CURRENT_SOURCE_DIR}/budget.txt ${CMAKE_CURRENT_SOURCE_DIR}/cross-process.txt
