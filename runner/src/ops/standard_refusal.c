@@ -15,6 +15,7 @@ static const char *const REFUSAL_NAMES[] = {
     [WEIVEL_STANDARD_REFUSAL_UNREADABLE] = "unreadable",
     [WEIVEL_STANDARD_REFUSAL_NOT_FOUND] = "not_found",
     [WEIVEL_STANDARD_REFUSAL_NAME_MISMATCH] = "name_mismatch",
+    [WEIVEL_STANDARD_REFUSAL_PLATFORM_REFUSED] = "platform_refused",
 };
 
 const char *standard_refusal_name(uint32_t code) {
