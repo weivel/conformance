@@ -4,13 +4,18 @@
 
 `weivel-benchmark-control-call measure` prints the median, p99 and spread of one `weivel_get_service` on a warm core;
 `gate <budget-file>` exits 1 when the median is over `benchmarks/budget.txt`, and 2 when the budget is missing or
-malformed or nothing was measured. It warms with 200000 calls, then times 2000 batches of 1000 calls. A timing verdict
-from an unoptimised build means nothing, so the committed-budget test runs in a Release build only and skips elsewhere.
+malformed or nothing was measured. A repetition makes a core of its own, warms it with 200000 calls, then times 2000
+batches of 1000 calls. It runs 5 repetitions, each from a cold core, and every statistic reports the lowest of its 5
+(rev 52), the gate judging that median; each statistic prints its repetitions on the line after it, `repetitions
+<statistic> <first> ... <fifth>`, after `repetitions_a_row 5` among the counts, and the spread is of the reported
+quartiles. A whole `measure` took about 2.6 seconds on a Windows workstation. A timing verdict from an unoptimised
+build means nothing, so the committed-budget test runs in a Release build only and skips elsewhere.
 
 The committed budget, `median_nanoseconds 360`, is 2.5 times the slowest CI runner's highest median. The core's
 drift job measured these medians in Release on 2026-11-12, four readings per runner over two runs: Windows 133.0 to
 143.9 ns, macOS 85 to 97 ns, Linux 63.2 to 69.3 ns. The factor is wide enough for runner noise and narrow enough that
-an added system call, allocation or sleep in the call path trips it.
+an added system call, allocation or sleep in the call path trips it. Those medians are single readings, taken before
+the median reported its fastest repetition, and the budget stands until CI's fastest repetitions reset it.
 
 ## The cross-process round trip benchmark
 
@@ -122,7 +127,7 @@ Every timing bound lives in this kit, so no implementation sets its own. `benchm
 `median_nanoseconds <number>`, the median a Release build of the core's control call may take, held by
 `weivel-benchmark-control-call gate`.
 
-Every row of the cross-process measure and every language row reports the fastest of several repetitions taken in the
+Every row, the kit's own and every language's, reports the fastest of several repetitions taken in the
 same job, and prints each repetition's value beside it (rev 52); a ratio of two such rows is the ratio of their fastest
 values. How many repetitions and how each is sampled is each harness's own, stated in its docs, as long as every
 repetition is measured the same way, and a bound is set from such fastest readings.

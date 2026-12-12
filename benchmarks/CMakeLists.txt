@@ -16,7 +16,8 @@ function(benchmark_test name program expected_exit mode budget)
     set_tests_properties(${name} PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
 endfunction()
 
-benchmark_test(benchmark_measure_prints_the_statistics weivel-benchmark-control-call 0 measure "" -DMUST_MATCH=median_nanoseconds)
+benchmark_test(benchmark_measure_prints_the_statistics weivel-benchmark-control-call 0 measure "" -DMUST_MATCH=median_nanoseconds
+    -DREPORTS_THE_FASTEST=ON)
 benchmark_test(benchmark_gate_exits_over_budget weivel-benchmark-control-call 1 gate ${benchmark_fixtures}/one-nanosecond.txt)
 benchmark_test(benchmark_gate_refuses_a_missing_budget weivel-benchmark-control-call 2 gate ${benchmark_fixtures}/no-such-budget.txt)
 foreach(fixture not-a-number wrong-key trailing-junk empty infinite)

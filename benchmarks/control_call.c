@@ -18,6 +18,9 @@
 #define WARMUP_CALLS 200000
 #define CALLS_PER_BATCH 1000
 #define BATCH_COUNT 2000
+/** A shared runner's noise only ever adds time, so each statistic reports its lowest of these repetitions (rev 52). */
+#define REPETITIONS 5
+#define STATISTIC_COUNT 6
 
 #define SERVICE_ID "bench:service"
 
@@ -26,14 +29,22 @@ typedef struct bench_core {
     weivel_handle plugin;
 } bench_core;
 
+/** The statistics of one repetition's batches, in the order STATISTICS names them. */
 typedef struct summary {
-    double minimum;
-    double lower_quartile;
-    double median;
-    double upper_quartile;
-    double percentile_99;
-    double maximum;
+    double statistics[STATISTIC_COUNT];
 } summary;
+
+enum { MINIMUM, LOWER_QUARTILE, MEDIAN, UPPER_QUARTILE, PERCENTILE_99, MAXIMUM };
+
+static const char *const STATISTICS[STATISTIC_COUNT] = {
+    "minimum_nanoseconds", "lower_quartile_nanoseconds", "median_nanoseconds",
+    "upper_quartile_nanoseconds", "p99_nanoseconds", "maximum_nanoseconds"};
+
+/** Each repetition's summary, and the reported one: every statistic the lowest of its repetitions. */
+typedef struct measurement {
+    summary repetitions[REPETITIONS];
+    summary fastest;
+} measurement;
 
 static int now_nanoseconds(double *nanoseconds) {
 #if defined(_WIN32)
@@ -117,41 +128,63 @@ static double percentile(const double *sorted, int count, double fraction) {
 
 static summary summarise(double *samples, int count) {
     qsort(samples, (size_t)count, sizeof samples[0], compare_doubles);
-    summary result = {samples[0],
-                      percentile(samples, count, 0.25),
-                      percentile(samples, count, 0.50),
-                      percentile(samples, count, 0.75),
-                      percentile(samples, count, 0.99),
-                      samples[count - 1]};
+    summary result = {{samples[0], percentile(samples, count, 0.25), percentile(samples, count, 0.50),
+                       percentile(samples, count, 0.75), percentile(samples, count, 0.99), samples[count - 1]}};
     return result;
 }
 
-static int measure_into(summary *result) {
+/** One repetition on a core of its own, warmed up from cold. */
+static int measure_repetition(double *samples, summary *result) {
     bench_core bench = {NULL, 0};
-    double *samples = malloc(sizeof(double) * BATCH_COUNT);
-    int usable = samples != NULL && build_core(&bench) && warm_up(&bench);
+    int usable = build_core(&bench) && warm_up(&bench);
     for (int batch = 0; usable && batch < BATCH_COUNT; batch++) {
         usable = time_batch(&bench, &samples[batch]);
     }
     if (usable) {
         *result = summarise(samples, BATCH_COUNT);
     }
-    free(samples);
     weivel_core_destroy(bench.core);
-    return usable && result->median > 0;
+    return usable && result->statistics[MEDIAN] > 0;
 }
 
-static void print_summary(const summary *result) {
+static double fastest_of(const measurement *result, int statistic) {
+    double fastest = result->repetitions[0].statistics[statistic];
+    for (int repetition = 1; repetition < REPETITIONS; repetition++) {
+        if (result->repetitions[repetition].statistics[statistic] < fastest) {
+            fastest = result->repetitions[repetition].statistics[statistic];
+        }
+    }
+    return fastest;
+}
+
+static int measure_into(measurement *result) {
+    double *samples = malloc(sizeof(double) * BATCH_COUNT);
+    int usable = samples != NULL;
+    for (int repetition = 0; usable && repetition < REPETITIONS; repetition++) {
+        usable = measure_repetition(samples, &result->repetitions[repetition]);
+    }
+    free(samples);
+    for (int statistic = 0; usable && statistic < STATISTIC_COUNT; statistic++) {
+        result->fastest.statistics[statistic] = fastest_of(result, statistic);
+    }
+    return usable;
+}
+
+static void print_measurement(const measurement *result) {
+    const double *fastest = result->fastest.statistics;
     printf("calls_per_batch %d\n", CALLS_PER_BATCH);
     printf("batches %d\n", BATCH_COUNT);
     printf("warmup_calls %d\n", WARMUP_CALLS);
-    printf("minimum_nanoseconds %.2f\n", result->minimum);
-    printf("lower_quartile_nanoseconds %.2f\n", result->lower_quartile);
-    printf("median_nanoseconds %.2f\n", result->median);
-    printf("upper_quartile_nanoseconds %.2f\n", result->upper_quartile);
-    printf("p99_nanoseconds %.2f\n", result->percentile_99);
-    printf("maximum_nanoseconds %.2f\n", result->maximum);
-    printf("spread_nanoseconds %.2f\n", result->upper_quartile - result->lower_quartile);
+    printf("repetitions_a_row %d\n", REPETITIONS);
+    for (int statistic = 0; statistic < STATISTIC_COUNT; statistic++) {
+        printf("%s %.2f\n", STATISTICS[statistic], fastest[statistic]);
+        printf("repetitions %s", STATISTICS[statistic]);
+        for (int repetition = 0; repetition < REPETITIONS; repetition++) {
+            printf(" %.2f", result->repetitions[repetition].statistics[statistic]);
+        }
+        printf("\n");
+    }
+    printf("spread_nanoseconds %.2f\n", fastest[UPPER_QUARTILE] - fastest[LOWER_QUARTILE]);
 }
 
 static int read_budget(const char *path, double *budget) {
@@ -172,18 +205,18 @@ static int read_budget(const char *path, double *budget) {
 }
 
 static int run_measure(void) {
-    summary result;
+    measurement result;
     if (!measure_into(&result)) {
         fprintf(stderr, "the measurement read nothing\n");
         return EXIT_UNUSABLE;
     }
-    print_summary(&result);
+    print_measurement(&result);
     return 0;
 }
 
 static int run_gate(const char *budget_path) {
     double budget = 0;
-    summary result;
+    measurement result;
     if (!read_budget(budget_path, &budget)) {
         return EXIT_UNUSABLE;
     }
@@ -191,10 +224,10 @@ static int run_gate(const char *budget_path) {
         fprintf(stderr, "the measurement read nothing\n");
         return EXIT_UNUSABLE;
     }
-    print_summary(&result);
+    print_measurement(&result);
     printf("budget_nanoseconds %.2f\n", budget);
-    if (result.median > budget) {
-        fprintf(stderr, "median %.2f ns is over the budget of %.2f ns\n", result.median, budget);
+    if (result.fastest.statistics[MEDIAN] > budget) {
+        fprintf(stderr, "median %.2f ns is over the budget of %.2f ns\n", result.fastest.statistics[MEDIAN], budget);
         return EXIT_OVER_BUDGET;
     }
     return 0;
