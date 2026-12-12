@@ -53,12 +53,14 @@ three above or of the engine's seven below and the platform `linux`, `windows` o
 one space apart and the number a plain decimal of at least 1 (no sign, exponent or hex), a CRLF line end read as a line
 end. The budgets are 2.5 times each platform's highest reading in CI's own Release measurements, the medians from the
 medians and the p99 from the p99, as the core's control call's were, and not the S-102 spike's figures on a workstation.
-They are single readings, taken before a row reported its fastest repetition, and stand until CI's fastest repetitions
-reset them. They come from the standard's drift job of 2026-12-10 and 2026-12-11 (run 48655161918, two attempts): Linux
-18.3 and 20.6 us median, 26.7 and 31.6 us p99, 129 and 188 us for 1 MiB; Windows 24.1 and 23.6 us, 42.8 and 40.4 us, 253
-and 247 us; macOS 12.0 to 14.0 us, 52 to 78 us and 190 to 216 us (run 48663551379), measured after the transport widened
-macOS's Unix socket buffers from their 8 KiB default to 256 KiB, which took its 1 MiB from 3.1 to 3.6 ms to the others'
-level. `cross_process_measure_prints_the_statistics` runs in every build, so CI exercises the server, the handshake and
+They are the fastest repetitions of the standard's drift job at 82d5b16 on 2026-12-12 (runs 49000834169 and
+49002021922), every row but the ratio budgeted, the engine's included. The two runs differed most between runners, not
+within one: Windows read the bare 1 MiB at 671 and 238 us and the engine's 64-byte call at 157 and 85 us, so a
+budget is 2.5 times the slower runner's reading. Highest readings: Linux 20.4 us median, 30.9 us p99, 176 us for 1
+MiB, engine 77.7 us, 93.3 us p99, 547 us for 1 MiB, 2.8 us loopback, 151 us callback, 42.2 us a pipelined call;
+Windows 44.7, 75.8, 678, engine 158, 206, 2909, 4.5, 319 and 16.1 us; macOS 18, 65, 489, engine 65, 221, 975, 3, 149
+and 104 us. `engine-over-transport` has no budget line, since this file holds absolute rows only.
+`cross_process_measure_prints_the_statistics` runs in every build, so CI exercises the server, the handshake and
 the echo on all three systems, and `cross_process_gate_holds_the_committed_budget` holds the committed lines in a
 Release build and skips in any other.
 
