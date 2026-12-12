@@ -72,11 +72,24 @@ one runner and silently skipped on another. Spec 10.11 of weivel's records also 
 Beside `control-call`, a language that binds descriptions carries the `described-call` row, and a language that moves a
 blocking call off its calling thread carries `blocking-call`: the described fixture's walker `wait` through a bound
 object, over the same `wait` called directly. A language that drives the wire engine (`weivel/wire_engine.h`) through a
-binding of its own carries `engine-call`: the probe contract's `scalars` called by a consumer of that language on a
-provider of that language in another process, both through the language's engine binding and whatever moves records
-between the engine and the language (TypeScript's pump), over the same call C to C between two of the standard's driver
-processes (`weivel/wire_driver.h`) on the same runner. All of these bounds live in the language's file under
-`benchmarks/`, and the budgets below state how each row is measured.
+binding of its own carries the engine rows of spec 10.11 that its file is given, each a call through the language's
+engine binding and whatever moves records between the engine and the language (TypeScript's pump), over the kit's C
+to C measure of the same call on the same runner (the engine's rows above):
+
+| Row | File | A call of the probe contract's `scalars` |
+| --- | --- | --- |
+| `engine-call` | `typescript.txt` | by a consumer of the language on a provider of the language in another process |
+| `engine-call-to-c` | `typescript.txt` | by a consumer of the language on a C provider in a C host program |
+| `engine-stand-in` | `typescript.txt`, `rust.txt` | by a C caller in the language's host, through a stand-in, on a C provider in another process |
+| `engine-run` | `typescript.txt`, `rust.txt` | by a C caller in another process on a C provider in the language's host |
+| `engine-serve` | `rust.txt` | by a C caller in another process on a Rust `Methods` provider served HOST_NATIVE |
+
+Each of those five is over `engine-round-trip-64`. Three more are not over it: `engine-invoke` (`typescript.txt`) is a
+`@blocking` C operation of the host called through the engine's `invoke`, over the same call through koffi's `async`;
+`engine-callback` (any language's file) is a listener lent across and called back once per call, over the kit's own
+`engine-callback`; and `engine-pipelined` (`typescript.txt`) is calls with 64 non-blocking calls in flight on one
+connection, the served cap, over the kit's own `engine-pipelined`, the kit's two rows not built yet. All of these
+bounds live in the language's file under `benchmarks/`, and the budgets below state how each row is measured.
 
 ## Benchmark budgets
 
@@ -109,10 +122,11 @@ fields separated by one space:
   that calls a `@blocking` operation off its calling thread: the described fixture's walker `wait` through the bound
   object a consumer resolved, each call awaited before the next, over the same `wait` called directly on the calling
   thread. It is optional, carried by a language whose binding moves a blocking call off its calling thread, and on
-  every platform of every backend once carried. `engine-call` is optional too, carried by a language that drives the
-  engine, and on every platform of every backend once carried; each sample is the median of 10,000 timed round trips
-  after 1000 to warm up, each call answered before the next, over the C to C median taken the same way in the same job.
-  No line of it is guessed (rev 23): a language binding the engine first ships the row measured and reported with no
+  every platform of every backend once carried. Every engine row is optional too, carried only in a file the table
+  above gives it (`language_budget_of_<language>_is_well_formed` refuses it in any other), and on every platform of
+  every backend once carried; each sample of a row of single calls is the median of 10,000 timed round trips after
+  1000 to warm up, each call answered before the next, over the C to C median taken the same way in the same job.
+  No line of one is guessed (rev 23): a language binding the engine first ships the row measured and reported with no
   line, so its gate reports without judging, and the commit that adds the lines once CI has measured every platform
   lists the samples, each line the highest ratio read there, which `ratio-margin` then bounds as it bounds every other
   ratio.

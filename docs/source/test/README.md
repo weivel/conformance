@@ -9,7 +9,7 @@ The kit's own tests, in two kinds. The C tests (`*_test.c`, each an executable t
 - [core_gate_test.cmake](../../../test/core_gate_test.cmake) - every core gate scenario against the fixture libraries and the real core, skipped on a platform it was not written for
 - [corpus_test.c](../../../test/corpus_test.c) - the committed corpus: counts per directory, `covers`, every op, each refusal of a corpus, tiers by path, and every standard vector passing
 - [fixtures/](fixtures/) - what the tests plant or load, the core gate's C fixtures among them
-- [language_budget_test.cmake](../../../test/language_budget_test.cmake) - a language budget file read line by line and held to its format, its required gates on every platform and backend, and its margins
+- [language_budget_test.cmake](../../../test/language_budget_test.cmake) - a language budget file read line by line and held to its format, its required gates on every platform and backend, its margins, and each engine row to the files spec 10.11 gives it
 - [languages_list_test.cmake](../../../test/languages_list_test.cmake) - pins `checks/languages.txt` to its exact lines
 - [match_test.c](../../../test/match_test.c) - every `then` assertion, its reasons, and the assertions that assert nothing
 - [names_list_test.cmake](../../../test/names_list_test.cmake) - pins `checks/names.txt` to its nine words

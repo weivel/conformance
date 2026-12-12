@@ -131,6 +131,8 @@ foreach(case
         missing-an-optional-gate-backend:described-call-jna.linux..is.missing
         missing-a-blocking-call-platform:blocking-call.macos..is.missing
         missing-an-engine-call-platform:engine-call.windows..is.missing
+        missing-an-engine-row-platform:engine-stand-in.windows..is.missing
+        unknown-engine-row:names.no.ratio.gate
         missing-a-noise-platform:worst-noise.macos..is.missing
         noise-without-platform:worst-noise.0.5678..names.no.known.margin
         unknown-gate:names.no.ratio.gate
@@ -154,6 +156,17 @@ add_test(NAME language_budget_refuses_a_binding_language_without_described_call
 add_test(NAME language_budget_accepts_a_language_exempt_from_binding_without_described_call
     COMMAND ${CMAKE_COMMAND} -DBUDGET=${language_budget_fixtures}/without-described-call.txt -DEXPECTED=valid
         -DLANGUAGE=c -DLANGUAGES=${PROJECT_SOURCE_DIR}/checks/languages.txt
+        -P ${PROJECT_SOURCE_DIR}/test/language_budget_test.cmake)
+foreach(language typescript rust)
+    add_test(NAME language_budget_accepts_every_engine_row_of_${language}
+        COMMAND ${CMAKE_COMMAND} -DBUDGET=${language_budget_fixtures}/engine-rows-of-${language}.txt -DEXPECTED=valid
+            -DLANGUAGE=${language} -DLANGUAGES=${PROJECT_SOURCE_DIR}/checks/languages.txt
+            -P ${PROJECT_SOURCE_DIR}/test/language_budget_test.cmake)
+endforeach()
+add_test(NAME language_budget_refuses_an_engine_row_of_another_language
+    COMMAND ${CMAKE_COMMAND} -DBUDGET=${language_budget_fixtures}/engine-row-of-another-language.txt -DEXPECTED=invalid
+        -DMUST_MATCH=names.engine-serve,.a.row.typescript.s.file.does.not.carry -DLANGUAGE=typescript
+        -DLANGUAGES=${PROJECT_SOURCE_DIR}/checks/languages.txt
         -P ${PROJECT_SOURCE_DIR}/test/language_budget_test.cmake)
 add_test(NAME language_budget_accepts_a_gate_per_backend
     COMMAND ${CMAKE_COMMAND} -DBUDGET=${language_budget_fixtures}/backends.txt -DEXPECTED=valid
