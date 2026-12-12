@@ -13,8 +13,8 @@
 #define EXIT_UNUSABLE 2
 
 #define SMALL_PAYLOAD_BYTES 64
-#define SMALL_WARMUP_ROUND_TRIPS 1000
-#define SMALL_ROUND_TRIPS 10000
+#define SMALL_WARMUP_ROUND_TRIPS 200
+#define SMALL_ROUND_TRIPS 2000
 #define LARGE_PAYLOAD_BYTES (1024 * 1024)
 #define LARGE_WARMUP_ROUND_TRIPS 5
 #define LARGE_ROUND_TRIPS 100
@@ -49,7 +49,9 @@ static const char *const MEASURES[MEASURE_COUNT] = {
     "engine-pipelined",         "engine-over-transport"};
 static const char *const PLATFORMS[PLATFORM_COUNT] = {"linux", "windows", "macos"};
 
+/** Each repetition's reading of every row but the ratio, and what the row reports: its fastest, the ratio of those. */
 typedef struct {
+    double repetitions[MEASURE_COUNT][REPETITIONS];
     double nanoseconds[MEASURE_COUNT];
 } measurement;
 
@@ -187,17 +189,25 @@ static int time_round_trips(weivel_standard_wire_connection *connection, size_t 
     return usable;
 }
 
+static int measure_repetition(weivel_standard_wire_connection *connection, double *small, double *large,
+                              measurement *result, int repetition) {
+    if (!time_round_trips(connection, SMALL_PAYLOAD_BYTES, SMALL_WARMUP_ROUND_TRIPS, SMALL_ROUND_TRIPS, small) ||
+        !time_round_trips(connection, LARGE_PAYLOAD_BYTES, LARGE_WARMUP_ROUND_TRIPS, LARGE_ROUND_TRIPS, large)) {
+        return 0;
+    }
+    result->repetitions[ROUND_TRIP_64_MEDIAN][repetition] = samples_percentile(small, SMALL_ROUND_TRIPS, 0.50);
+    result->repetitions[ROUND_TRIP_64_P99][repetition] = samples_percentile(small, SMALL_ROUND_TRIPS, 0.99);
+    result->repetitions[ROUND_TRIP_1MIB_MEDIAN][repetition] = samples_percentile(large, LARGE_ROUND_TRIPS, 0.50);
+    return 1;
+}
+
 static int measure_connection(weivel_standard_wire_connection *connection, measurement *result) {
     double *small = malloc(sizeof(double) * SMALL_ROUND_TRIPS);
     double *large = malloc(sizeof(double) * LARGE_ROUND_TRIPS);
-    int usable = small != NULL && large != NULL &&
-                 time_round_trips(connection, SMALL_PAYLOAD_BYTES, SMALL_WARMUP_ROUND_TRIPS, SMALL_ROUND_TRIPS,
-                                  small) &&
-                 time_round_trips(connection, LARGE_PAYLOAD_BYTES, LARGE_WARMUP_ROUND_TRIPS, LARGE_ROUND_TRIPS, large);
-    if (usable) {
-        result->nanoseconds[ROUND_TRIP_64_MEDIAN] = samples_percentile(small, SMALL_ROUND_TRIPS, 0.50);
-        result->nanoseconds[ROUND_TRIP_64_P99] = samples_percentile(small, SMALL_ROUND_TRIPS, 0.99);
-        result->nanoseconds[ROUND_TRIP_1MIB_MEDIAN] = samples_percentile(large, LARGE_ROUND_TRIPS, 0.50);
+    int usable = small != NULL && large != NULL;
+    int repetition;
+    for (repetition = 0; usable && repetition < REPETITIONS; repetition++) {
+        usable = measure_repetition(connection, small, large, result, repetition);
     }
     free(small);
     free(large);
@@ -235,20 +245,34 @@ static int measure_transport(measurement *result) {
     return usable;
 }
 
+static void copy_repetitions(double *into, const double *from) {
+    memcpy(into, from, sizeof(double) * REPETITIONS);
+}
+
 static int measure_engine(measurement *result) {
     engine_round_trips round_trips;
     int usable = engine_round_trips_measure(&round_trips) &&
-                 engine_loopback_measure(&result->nanoseconds[ENGINE_LOOPBACK]);
+                 engine_loopback_measure(result->repetitions[ENGINE_LOOPBACK]);
     if (usable) {
-        result->nanoseconds[ENGINE_ROUND_TRIP_64] = round_trips.small_median;
-        result->nanoseconds[ENGINE_ROUND_TRIP_64_P99] = round_trips.small_p99;
-        result->nanoseconds[ENGINE_ROUND_TRIP_1MIB] = round_trips.large_median;
-        result->nanoseconds[ENGINE_CALLBACK] = round_trips.callback_median;
-        result->nanoseconds[ENGINE_PIPELINED] = round_trips.pipelined_per_call;
-        result->nanoseconds[ENGINE_OVER_TRANSPORT] =
-            round_trips.small_median / result->nanoseconds[ROUND_TRIP_64_MEDIAN];
+        copy_repetitions(result->repetitions[ENGINE_ROUND_TRIP_64], round_trips.small_median);
+        copy_repetitions(result->repetitions[ENGINE_ROUND_TRIP_64_P99], round_trips.small_p99);
+        copy_repetitions(result->repetitions[ENGINE_ROUND_TRIP_1MIB], round_trips.large_median);
+        copy_repetitions(result->repetitions[ENGINE_CALLBACK], round_trips.callback_median);
+        copy_repetitions(result->repetitions[ENGINE_PIPELINED], round_trips.pipelined_per_call);
     }
     return usable;
+}
+
+/** Every row reports its fastest repetition, the p99 rows their lowest p99, and the ratio is of the reported values. */
+static void report_fastest(measurement *result) {
+    size_t at;
+    for (at = 0; at < MEASURE_COUNT; at++) {
+        if (at != ENGINE_OVER_TRANSPORT) {
+            result->nanoseconds[at] = samples_fastest(result->repetitions[at], REPETITIONS);
+        }
+    }
+    result->nanoseconds[ENGINE_OVER_TRANSPORT] =
+        result->nanoseconds[ENGINE_ROUND_TRIP_64] / result->nanoseconds[ROUND_TRIP_64_MEDIAN];
 }
 
 /**
@@ -256,7 +280,11 @@ static int measure_engine(measurement *result) {
  * forked while this process still runs no thread of its own.
  */
 static int measure_into(measurement *result) {
-    return measure_transport(result) && measure_engine(result);
+    int usable = measure_transport(result) && measure_engine(result);
+    if (usable) {
+        report_fastest(result);
+    }
+    return usable;
 }
 
 static void print_value(const char *name, size_t at, double value) {
@@ -267,9 +295,19 @@ static void print_value(const char *name, size_t at, double value) {
     }
 }
 
+static void print_repetitions(const char *name, const double *repetitions) {
+    int repetition;
+    printf("repetitions %s", name);
+    for (repetition = 0; repetition < REPETITIONS; repetition++) {
+        printf(" %.0f", repetitions[repetition]);
+    }
+    printf("\n");
+}
+
 static void print_measurement(const measurement *result) {
     size_t at;
     printf("platform %s\n", platform_name());
+    printf("repetitions_a_row %d\n", REPETITIONS);
     printf("payload_bytes_small %d\n", SMALL_PAYLOAD_BYTES);
     printf("round_trips_small %d\n", SMALL_ROUND_TRIPS);
     printf("warmup_round_trips_small %d\n", SMALL_WARMUP_ROUND_TRIPS);
@@ -285,6 +323,9 @@ static void print_measurement(const measurement *result) {
     printf("engine_pipelined_calls_a_second %.0f\n", 1e9 / result->nanoseconds[ENGINE_PIPELINED]);
     for (at = 0; at < MEASURE_COUNT; at++) {
         print_value(MEASURES[at], at, result->nanoseconds[at]);
+        if (at != ENGINE_OVER_TRANSPORT) {
+            print_repetitions(MEASURES[at], result->repetitions[at]);
+        }
     }
 }
 

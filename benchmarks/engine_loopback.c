@@ -422,16 +422,19 @@ static int time_calls(loop_pair *pair, double *samples) {
     return 1;
 }
 
-int engine_loopback_measure(double *median) {
+int engine_loopback_measure(double *medians) {
     probe provider = engine_probe_provider();
     loop_pair pair;
     double *samples = malloc(sizeof(double) * ENGINE_CALLS);
     int usable;
+    int repetition;
     memset(&pair, 0, sizeof pair);
-    usable = samples != NULL && pair_make(&pair, &provider) && await_entry(&pair) && time_calls(&pair, samples);
-    if (usable) {
-        *median = samples_percentile(samples, ENGINE_CALLS, 0.50);
-    } else {
+    usable = samples != NULL && pair_make(&pair, &provider) && await_entry(&pair);
+    for (repetition = 0; usable && repetition < REPETITIONS; repetition++) {
+        usable = time_calls(&pair, samples);
+        medians[repetition] = usable ? samples_percentile(samples, ENGINE_CALLS, 0.50) : 0;
+    }
+    if (!usable) {
         fprintf(stderr, "the engine's loopback calls failed\n");
     }
     if (!pair_free(&pair)) {
