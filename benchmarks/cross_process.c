@@ -508,6 +508,37 @@ static int run_server(const char *endpoint, server_serve serving) {
     return serving(endpoint, secret) ? 0 : EXIT_UNUSABLE;
 }
 
+static void print_called_row(const char *name, const double *repetitions) {
+    printf("%s %.0f\n", name, samples_fastest(repetitions, REPETITIONS));
+    print_repetitions(name, repetitions);
+}
+
+/**
+ * Measures a call into another program's export at `endpoint`, the secret handed in SERVER_SECRET_VARIABLE as the
+ * servers' is, so a language's harness can time a C caller in another process against its own host.
+ */
+static int run_call(const char *endpoint) {
+    uint8_t secret[SERVER_SECRET_BYTES];
+    engine_calls result;
+    if (!server_secret_from_environment(secret)) {
+        fprintf(stderr, "the caller was handed no secret in %s\n", SERVER_SECRET_VARIABLE);
+        return EXIT_UNUSABLE;
+    }
+    if (!engine_calls_measure(endpoint, secret, &result)) {
+        fprintf(stderr, "the calls read nothing\n");
+        return EXIT_UNUSABLE;
+    }
+    printf("platform %s\n", platform_name());
+    printf("repetitions_a_row %d\n", REPETITIONS);
+    printf("engine_calls_small %d\n", ENGINE_CALLS);
+    printf("engine_warmup_calls_small %d\n", ENGINE_WARMUP_CALLS);
+    print_called_row("call-round-trip-64", result.scalars_median);
+    if (result.callback_measured) {
+        print_called_row("call-callback", result.callback_median);
+    }
+    return 0;
+}
+
 int main(int argument_count, char **arguments) {
     if (argument_count == 2 && strcmp(arguments[1], "measure") == 0) {
         return run_measure();
@@ -521,6 +552,9 @@ int main(int argument_count, char **arguments) {
     if (argument_count == 3 && strcmp(arguments[1], "serve-engine") == 0) {
         return run_server(arguments[2], engine_serve);
     }
-    fprintf(stderr, "usage: weivel-benchmark-cross-process measure | gate <budget-file>\n");
+    if (argument_count == 3 && strcmp(arguments[1], "call") == 0) {
+        return run_call(arguments[2]);
+    }
+    fprintf(stderr, "usage: weivel-benchmark-cross-process measure | gate <budget-file> | call <endpoint>\n");
     return EXIT_UNUSABLE;
 }
