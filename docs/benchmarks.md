@@ -93,6 +93,21 @@ bare three, in nanoseconds but for the ratio, printed to three places. The same 
 calls, ending their connection, which answers every call waiting on it, and a server that does not end cleanly fails the
 run.
 
+**The `call` mode** measures a call into another program, so a language can time a C caller in another process
+against its own host. `weivel-benchmark-cross-process call <endpoint>` reads the secret from
+`WEIVEL_BENCHMARK_CROSS_PROCESS_SECRET` as the servers do, 64 hex digits of 32 bytes, makes a driver, connects to the
+export listening at `endpoint`, retrying for up to 10 seconds, and stands the one provider it lists of the probe, and of
+`takes` beside it when it lists that too; any other provider is refused. It then times `scalars` and, with `takes`, the
+`visit` that calls a C listener back once, exactly as `engine-round-trip-64` and `engine-callback` are timed: 5
+repetitions of 2,000 timed calls after 200 to warm up, under the same 60 second watchdog. It prints `platform`, the
+counts, and `call-round-trip-64` and, with `takes`, `call-callback`, each the fastest repetition's median in
+nanoseconds with its repetitions on the line after it, then ends its connection and exits 0, or 2 when nothing was
+measured. It judges nothing: the language's harness divides its readings by the kit's own rows of the same job.
+`cross_process_call_measures_another_programs_export` runs it against the program's own `serve-engine` in every build.
+A language builds the program by configuring `benchmarks/` on its own, with `-DWEIVEL_STANDARD_SOURCE_DIR`,
+`-DWEIVEL_CORE_SOURCE_DIR` and `-DLIBFFI_SOURCE_DIR` naming its checkouts, as it builds `test/stub-host`; configured
+so, the folder builds the cross-process program alone.
+
 No engine row has a budget yet (rev 23): each ships measured and reported with no line, and `gate` prints `budget
 <measure> none` for it and does not judge it. Its lines come once CI's Release runs have read every runner, from the
 samples the commit that adds them lists, the six absolute rows taking 2.5 times the slowest runner's highest reading. A
@@ -112,9 +127,9 @@ to C measure of the same call on the same runner (the engine's rows above):
 | --- | --- | --- |
 | `engine-call` | `typescript.txt` | by a consumer of the language on a provider of the language in another process |
 | `engine-call-to-c` | `typescript.txt` | by a consumer of the language on a C provider in a C host program |
-| `engine-stand-in` | `typescript.txt`, `rust.txt` | by a C caller in the language's host, through a stand-in, on a C provider in another process |
-| `engine-run` | `typescript.txt`, `rust.txt` | by a C caller in another process on a C provider in the language's host |
-| `engine-serve` | `rust.txt` | by a C caller in another process on a Rust `Methods` provider served HOST_NATIVE |
+| `engine-stand-in` | `typescript.txt`, `rust.txt` | by a C caller in the language's host, through a stand-in, on a C provider in another process, the program's `serve-engine` |
+| `engine-run` | `typescript.txt`, `rust.txt` | by a C caller in another process, the program's `call` mode, on a C provider in the language's host |
+| `engine-serve` | `rust.txt` | by a C caller in another process, the program's `call` mode, on a Rust `Methods` provider served HOST_NATIVE |
 
 Each of those five is over `engine-round-trip-64`. Three more are not over it: `engine-invoke` (`typescript.txt`) is a
 `@blocking` C operation of the host called through the engine's `invoke`, over the same call through koffi's `async`;

@@ -33,6 +33,21 @@ typedef struct engine_round_trips {
  */
 int engine_round_trips_measure(engine_round_trips *result);
 
+/** What each repetition of the `call` mode read from a host's export, in nanoseconds. */
+typedef struct engine_calls {
+    double scalars_median[REPETITIONS];
+    double callback_median[REPETITIONS];
+    /** 1 when the export listed `takes` beside the probe, so the callback was measured too. */
+    int callback_measured;
+} engine_calls;
+
+/**
+ * Connects a driver to a host's export at `endpoint` with `secret`, stands the provider it lists of the probe, and of
+ * `takes` when it lists that too, and measures `scalars`, and a `visit` lending a C listener the provider calls back
+ * once, as engine_round_trips_measure measures them, each REPETITIONS times; 1 on success.
+ */
+int engine_calls_measure(const char *endpoint, const uint8_t *secret, engine_calls *result);
+
 /** The other process of engine_round_trips_measure: serves the probe at `endpoint` until its one connection ends. */
 int engine_serve(const char *endpoint, const uint8_t *secret);
 

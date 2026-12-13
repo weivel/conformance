@@ -1,3 +1,52 @@
+# Configured on its own, the cross-process program alone builds against a standard checkout, as a language's suite
+# builds it to call into its own host; its tests, and every other program, are the kit's.
+if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
+    cmake_minimum_required(VERSION 3.15)
+    project(weivel_conformance_benchmarks C)
+    set(CMAKE_C_STANDARD 11)
+    set(CMAKE_C_STANDARD_REQUIRED ON)
+    set(CMAKE_C_EXTENSIONS OFF)
+    set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/bin)
+    set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/bin)
+    set(WEIVEL_STANDARD_SOURCE_DIR "" CACHE PATH "The standard checkout the program builds against")
+    if(NOT EXISTS ${WEIVEL_STANDARD_SOURCE_DIR}/CMakeLists.txt)
+        message(FATAL_ERROR "pass -DWEIVEL_STANDARD_SOURCE_DIR=<standard checkout>, "
+            "-DWEIVEL_CORE_SOURCE_DIR=<core checkout> and -DLIBFFI_SOURCE_DIR=<libffi checkout>")
+    endif()
+    add_subdirectory(${WEIVEL_STANDARD_SOURCE_DIR} standard)
+    function(conformance_strict_warnings target)
+        if(MSVC)
+            target_compile_options(${target} PRIVATE /W4 /WX /utf-8)
+        else()
+            target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic -Werror)
+        endif()
+    endfunction()
+    find_package(Threads REQUIRED)
+    set(wire_probe_standard ${WEIVEL_STANDARD_SOURCE_DIR})
+    include(${CMAKE_CURRENT_SOURCE_DIR}/../runner/wire_probe_library.cmake)
+    set(benchmark_standard ${WEIVEL_STANDARD_SOURCE_DIR})
+    set(benchmark_standalone ON)
+else()
+    set(benchmark_standard ${PROJECT_SOURCE_DIR}/siblings/standard)
+endif()
+
+add_executable(weivel-benchmark-cross-process cross_process.c cross_process_platform.c benchmark_samples.c
+    engine_loopback.c engine_probe.c engine_round_trip.c)
+target_link_libraries(weivel-benchmark-cross-process PRIVATE weivel_standard wire_probe_library)
+target_include_directories(weivel-benchmark-cross-process PRIVATE ${benchmark_standard}/test/wire)
+if(NOT WIN32)
+    target_link_libraries(weivel-benchmark-cross-process PRIVATE ${CMAKE_THREAD_LIBS_INIT})
+endif()
+conformance_strict_warnings(weivel-benchmark-cross-process)
+target_compile_definitions(weivel-benchmark-cross-process PRIVATE _CRT_SECURE_NO_WARNINGS)
+if(NOT MSVC)
+    target_link_libraries(weivel-benchmark-cross-process PRIVATE m)
+endif()
+
+if(benchmark_standalone)
+    return()
+endif()
+
 add_executable(weivel-benchmark-control-call control_call.c)
 target_link_libraries(weivel-benchmark-control-call PRIVATE weivel_core)
 conformance_strict_warnings(weivel-benchmark-control-call)
@@ -27,23 +76,14 @@ benchmark_test(benchmark_gate_holds_the_committed_budget weivel-benchmark-contro
     -DRELEASE_ONLY=ON)
 set_tests_properties(benchmark_gate_holds_the_committed_budget PROPERTIES LABELS release-benchmark)
 
-add_executable(weivel-benchmark-cross-process cross_process.c cross_process_platform.c benchmark_samples.c
-    engine_loopback.c engine_probe.c engine_round_trip.c)
-target_link_libraries(weivel-benchmark-cross-process PRIVATE weivel_standard wire_probe_library)
-target_include_directories(weivel-benchmark-cross-process PRIVATE ${PROJECT_SOURCE_DIR}/siblings/standard/test/wire)
-if(NOT WIN32)
-    target_link_libraries(weivel-benchmark-cross-process PRIVATE ${CMAKE_THREAD_LIBS_INIT})
-endif()
-conformance_strict_warnings(weivel-benchmark-cross-process)
-target_compile_definitions(weivel-benchmark-cross-process PRIVATE _CRT_SECURE_NO_WARNINGS)
-if(NOT MSVC)
-    target_link_libraries(weivel-benchmark-cross-process PRIVATE m)
-endif()
-
 set(cross_process_fixtures ${PROJECT_SOURCE_DIR}/test/fixtures/cross-process)
 set(every_row round-trip-1mib-median.*engine-loopback.*engine-round-trip-1mib.*engine-callback.*engine-pipelined)
 benchmark_test(cross_process_measure_prints_the_statistics weivel-benchmark-cross-process 0 measure ""
     -DMUST_MATCH=${every_row}.*engine-over-transport -DREPORTS_THE_FASTEST=ON)
+add_test(NAME cross_process_call_measures_another_programs_export
+    COMMAND ${CMAKE_COMMAND} -DPROGRAM=$<TARGET_FILE:weivel-benchmark-cross-process>
+        -P ${PROJECT_SOURCE_DIR}/test/cross_process_call_test.cmake)
+set_tests_properties(cross_process_call_measures_another_programs_export PROPERTIES TIMEOUT 120)
 benchmark_test(cross_process_gate_exits_over_budget weivel-benchmark-cross-process 1 gate
     ${cross_process_fixtures}/one-nanosecond.txt)
 benchmark_test(cross_process_gate_refuses_a_missing_budget weivel-benchmark-cross-process 2 gate
