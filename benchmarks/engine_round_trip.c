@@ -6,60 +6,15 @@
 
 #include "benchmark_samples.h"
 #include "cross_process_platform.h"
+#include "driver_host.h"
 #include "engine_probe.h"
 #include "weivel/wire_driver.h"
 
-#define SETUP_MILLISECONDS 10000u
 #define SERVE_MILLISECONDS 120000u
-#define CONNECT_RETRY_MILLISECONDS 5u
 #define CALLS_DEADLINE_MILLISECONDS 60000u
 #define SERVER_EXIT_MILLISECONDS 10000u
-
-/** What a driver reported through its callbacks, each field 0 until it happened, guarded by `lock`. */
-typedef struct driver_host {
-    platform_lock *lock;
-    weivel_standard_wire_driver *driver;
-    uint64_t entry;
-    uint64_t takes_entry;
-    uint64_t withdrawn;
-    uint64_t accepted;
-    uint64_t idle;
-    uint64_t ended;
-} driver_host;
-
-typedef struct watched_connection {
-    weivel_standard_wire_driver *driver;
-    uint64_t connection;
-} watched_connection;
-
-static weivel_standard_wire_engine *engine_of(driver_host *host) {
-    return weivel_standard_wire_driver_engine(host->driver);
-}
-
-static void host_set(driver_host *host, uint64_t *field, uint64_t value) {
-    platform_lock_acquire(host->lock);
-    *field = value;
-    platform_lock_release(host->lock);
-}
-
-static uint64_t host_read(driver_host *host, const uint64_t *field) {
-    uint64_t value;
-    platform_lock_acquire(host->lock);
-    value = *field;
-    platform_lock_release(host->lock);
-    return value;
-}
-
-static int host_await(driver_host *host, const uint64_t *field, unsigned milliseconds) {
-    unsigned waited;
-    for (waited = 0; host_read(host, field) == 0; waited++) {
-        if (waited >= milliseconds) {
-            return 0;
-        }
-        platform_pause(1);
-    }
-    return 1;
-}
+#define PROBE_AT 0
+#define TAKES_AT 1
 
 /** The entry of `capability` among a mirror's capabilities, or 0. */
 static uint64_t entry_named(size_t count, const weivel_standard_wire_driver_capability *capabilities,
@@ -77,115 +32,25 @@ static uint64_t entry_named(size_t count, const weivel_standard_wire_driver_capa
  * Stands the server's one provider of the probe, and of `takes` beside it when it lists that too; any other mirror is
  * refused. The kit's own server always lists both, and a host the `call` mode measures may list the probe alone.
  */
-static void on_mirror(void *context, uint64_t connection, uint64_t mirror, const char *import_name,
-                      const char *identity, size_t count, const weivel_standard_wire_driver_capability *capabilities) {
-    driver_host *host = context;
-    uint64_t probe_entry = entry_named(count, capabilities, ENGINE_PROBE_CAPABILITY);
-    uint64_t takes_entry = entry_named(count, capabilities, ENGINE_TAKES_CAPABILITY);
-    int standing = probe_entry != 0 && count == (takes_entry != 0 ? 2u : 1u);
-    (void)connection;
-    (void)import_name;
-    (void)identity;
-    weivel_standard_wire_driver_api()->mirrored(engine_of(host), mirror,
-                                                standing ? WEIVEL_STANDARD_WIRE_ENGINE_MIRROR_ACTIVE
-                                                         : WEIVEL_STANDARD_WIRE_ENGINE_MIRROR_REFUSED);
-    if (standing) {
-        host_set(host, &host->takes_entry, takes_entry);
-        host_set(host, &host->entry, probe_entry);
-    }
-}
-
-static void on_withdrawn(void *context, uint64_t mirror) {
-    driver_host *host = context;
-    weivel_standard_wire_driver_api()->forget(engine_of(host), mirror);
-    host_set(host, &host->withdrawn, mirror);
-}
-
-static void on_idle(void *context, uint64_t provider) {
-    driver_host *host = context;
-    host_set(host, &host->idle, provider);
-}
-
-static void on_ended(void *context, uint64_t connection, uint32_t why, const char *detail) {
-    driver_host *host = context;
-    (void)why;
-    (void)detail;
-    host_set(host, &host->ended, connection);
-}
-
-static void on_connected(void *context, uint64_t connection, uint64_t export_id) {
-    driver_host *host = context;
-    if (export_id != 0) {
-        host_set(host, &host->accepted, connection);
-    }
-}
-
-static void on_log(void *context, uint32_t level, const char *text) {
-    (void)context;
-    if (level == WEIVEL_STANDARD_WIRE_ENGINE_WARNING) {
-        fprintf(stderr, "the engine warns: %s\n", text);
-    }
-}
-
-static int host_make(driver_host *made) {
-    weivel_standard_wire_driver_callbacks callbacks;
-    weivel_standard_wire_driver_options options;
-    memset(made, 0, sizeof *made);
-    made->lock = platform_lock_create();
-    memset(&callbacks, 0, sizeof callbacks);
-    callbacks.size = (uint32_t)sizeof callbacks;
-    callbacks.context = made;
-    callbacks.mirror = on_mirror;
-    callbacks.withdrawn = on_withdrawn;
-    callbacks.provider_idle = on_idle;
-    callbacks.ended = on_ended;
-    callbacks.log = on_log;
-    callbacks.connected = on_connected;
-    memset(&options, 0, sizeof options);
-    options.size = (uint32_t)sizeof options;
-    options.callbacks = &callbacks;
-    return made->lock != NULL &&
-           weivel_standard_wire_driver_create(&options, &made->driver) == WEIVEL_STANDARD_WIRE_ENGINE_DONE;
-}
-
-static void host_free(driver_host *host) {
-    weivel_standard_wire_driver_destroy(host->driver);
-    platform_lock_destroy(host->lock);
+static int probe_standing(size_t count, const weivel_standard_wire_driver_capability *capabilities,
+                          uint64_t *entries) {
+    entries[PROBE_AT] = entry_named(count, capabilities, ENGINE_PROBE_CAPABILITY);
+    entries[TAKES_AT] = entry_named(count, capabilities, ENGINE_TAKES_CAPABILITY);
+    return entries[PROBE_AT] != 0 && count == (entries[TAKES_AT] != 0 ? 2u : 1u);
 }
 
 int engine_serve(const char *endpoint, const uint8_t *secret) {
-    const weivel_standard_wire_engine_functions *api = weivel_standard_wire_driver_api();
     driver_host exporter;
     probe provider = engine_probe_provider();
     takes_definition takes = engine_takes_provider();
     uint64_t export_id = 0;
     uint64_t provider_id = 0;
-    int served = host_make(&exporter) &&
-                 engine_probe_export(api, engine_of(&exporter), &provider, &takes, &export_id, &provider_id) &&
-                 weivel_standard_wire_driver_listen(exporter.driver, export_id, endpoint, secret, SERVER_SECRET_BYTES,
-                                                    NULL) == WEIVEL_STANDARD_WIRE_ENGINE_DONE &&
-                 host_await(&exporter, &exporter.accepted, SERVE_MILLISECONDS) &&
-                 host_await(&exporter, &exporter.ended, SERVE_MILLISECONDS);
-    if (provider_id != 0) {
-        served = api->withdraw(engine_of(&exporter), provider_id) == WEIVEL_STANDARD_WIRE_ENGINE_DONE && served &&
-                 host_await(&exporter, &exporter.idle, SETUP_MILLISECONDS);
-    }
-    host_free(&exporter);
+    int made = driver_host_make(&exporter, probe_standing);
+    int exported = made && engine_probe_export(weivel_standard_wire_driver_api(), driver_host_engine(&exporter),
+                                               &provider, &takes, &export_id, &provider_id);
+    int served = driver_host_serve(&exporter, exported, export_id, provider_id, endpoint, secret, SERVE_MILLISECONDS);
+    driver_host_free(&exporter);
     return served;
-}
-
-static int connect_import(driver_host *importer, server_process *server, uint64_t *connection) {
-    unsigned waited;
-    for (waited = 0; waited < SETUP_MILLISECONDS && server_is_running(server); waited += CONNECT_RETRY_MILLISECONDS) {
-        if (weivel_standard_wire_driver_connect(importer->driver, server->endpoint, server->secret,
-                                                SERVER_SECRET_BYTES, connection,
-                                                NULL) == WEIVEL_STANDARD_WIRE_ENGINE_DONE) {
-            return 1;
-        }
-        platform_pause(CONNECT_RETRY_MILLISECONDS);
-    }
-    fprintf(stderr, "no engine connection to the server at %s\n", server->endpoint);
-    return 0;
 }
 
 /** The two stand-ins every measurement calls through. */
@@ -196,13 +61,13 @@ typedef struct mirrors {
 
 static int stand_mirrors(driver_host *importer, mirrors *stood) {
     const weivel_standard_wire_engine_functions *api = weivel_standard_wire_driver_api();
-    if (!host_await(importer, &importer->entry, SETUP_MILLISECONDS)) {
+    if (!driver_host_await(importer, &importer->entries[PROBE_AT], DRIVER_HOST_SETUP_MILLISECONDS)) {
         fprintf(stderr, "the server's probe was never mirrored\n");
         return 0;
     }
-    return api->stand_in(engine_of(importer), host_read(importer, &importer->entry),
+    return api->stand_in(driver_host_engine(importer), driver_host_read(importer, &importer->entries[PROBE_AT]),
                          (const void **)&stood->probe) == WEIVEL_STANDARD_WIRE_ENGINE_DONE &&
-           api->stand_in(engine_of(importer), host_read(importer, &importer->takes_entry),
+           api->stand_in(driver_host_engine(importer), driver_host_read(importer, &importer->entries[TAKES_AT]),
                          (const void **)&stood->takes) == WEIVEL_STANDARD_WIRE_ENGINE_DONE;
 }
 
@@ -453,48 +318,32 @@ static int measure_calls(const mirrors *stood, engine_round_trips *result) {
     return usable;
 }
 
-/** Ending the connection answers every call waiting on it, so a hung server fails the run rather than hanging it. */
-static void end_hung_calls(void *context) {
-    watched_connection *watched = context;
-    fprintf(stderr, "the engine's calls took over %u ms, so the server is taken as hung\n",
-            CALLS_DEADLINE_MILLISECONDS);
-    weivel_standard_wire_driver_end(watched->driver, watched->connection);
-}
-
 static int measure_watched(driver_host *importer, uint64_t connection, engine_round_trips *result) {
-    watched_connection watched;
+    driver_host_watch watch;
     mirrors stood = {NULL, NULL};
-    platform_watchdog *watchdog;
-    int usable;
-    watched.driver = importer->driver;
-    watched.connection = connection;
-    watchdog = platform_watchdog_start(CALLS_DEADLINE_MILLISECONDS, end_hung_calls, &watched);
-    usable = watchdog != NULL && stand_mirrors(importer, &stood) && measure_calls(&stood, result);
-    platform_watchdog_stop(watchdog);
+    int usable = driver_host_watch_start(&watch, importer, connection, CALLS_DEADLINE_MILLISECONDS,
+                                         "the engine's calls") &&
+                 stand_mirrors(importer, &stood) && measure_calls(&stood, result);
+    driver_host_watch_stop(&watch);
     return usable;
 }
 
 static int measure_with_server(server_process *server, engine_round_trips *result) {
     driver_host importer;
     uint64_t connection = 0;
-    int usable = host_make(&importer) &&
-                 weivel_standard_wire_driver_api()->contract(engine_of(&importer), ENGINE_PROBE_CAPABILITY,
+    int usable = driver_host_make(&importer, probe_standing) &&
+                 weivel_standard_wire_driver_api()->contract(driver_host_engine(&importer), ENGINE_PROBE_CAPABILITY,
                                                              wire_probe_description(),
                                                              NULL) == WEIVEL_STANDARD_WIRE_ENGINE_DONE &&
-                 weivel_standard_wire_driver_api()->contract(engine_of(&importer), ENGINE_TAKES_CAPABILITY,
+                 weivel_standard_wire_driver_api()->contract(driver_host_engine(&importer), ENGINE_TAKES_CAPABILITY,
                                                              wire_takes_definition_description(),
                                                              NULL) == WEIVEL_STANDARD_WIRE_ENGINE_DONE &&
-                 connect_import(&importer, server, &connection) &&
+                 driver_host_connect(&importer, server, server->endpoint, server->secret, "server", &connection) &&
                  measure_watched(&importer, connection, result);
-    if (connection != 0) {
-        weivel_standard_wire_driver_end(importer.driver, connection);
-        if (host_read(&importer, &importer.entry) != 0 &&
-            !host_await(&importer, &importer.withdrawn, SETUP_MILLISECONDS)) {
-            fprintf(stderr, "the probe's mirror was never withdrawn once its connection ended\n");
-            usable = 0;
-        }
+    if (connection != 0 && !driver_host_end(&importer, connection, "the probe's mirror")) {
+        usable = 0;
     }
-    host_free(&importer);
+    driver_host_free(&importer);
     return usable;
 }
 
@@ -509,32 +358,20 @@ int engine_round_trips_measure(engine_round_trips *result) {
     return usable;
 }
 
-static int connect_within(driver_host *importer, const char *endpoint, const uint8_t *secret, uint64_t *connection) {
-    unsigned waited;
-    for (waited = 0; waited < SETUP_MILLISECONDS; waited += CONNECT_RETRY_MILLISECONDS) {
-        if (weivel_standard_wire_driver_connect(importer->driver, endpoint, secret, SERVER_SECRET_BYTES, connection,
-                                                NULL) == WEIVEL_STANDARD_WIRE_ENGINE_DONE) {
-            return 1;
-        }
-        platform_pause(CONNECT_RETRY_MILLISECONDS);
-    }
-    fprintf(stderr, "no engine connection to the host at %s\n", endpoint);
-    return 0;
-}
-
 /** Stands the host's probe, and its `takes` when it lists one, leaving `stood->takes` NULL otherwise. */
 static int stand_called_mirrors(driver_host *importer, mirrors *stood) {
     const weivel_standard_wire_engine_functions *api = weivel_standard_wire_driver_api();
     uint64_t takes_entry;
-    if (!host_await(importer, &importer->entry, SETUP_MILLISECONDS)) {
+    if (!driver_host_await(importer, &importer->entries[PROBE_AT], DRIVER_HOST_SETUP_MILLISECONDS)) {
         fprintf(stderr, "the host's probe was never mirrored\n");
         return 0;
     }
-    takes_entry = host_read(importer, &importer->takes_entry);
-    return api->stand_in(engine_of(importer), host_read(importer, &importer->entry),
+    takes_entry = driver_host_read(importer, &importer->entries[TAKES_AT]);
+    return api->stand_in(driver_host_engine(importer), driver_host_read(importer, &importer->entries[PROBE_AT]),
                          (const void **)&stood->probe) == WEIVEL_STANDARD_WIRE_ENGINE_DONE &&
-           (takes_entry == 0 || api->stand_in(engine_of(importer), takes_entry, (const void **)&stood->takes) ==
-                                    WEIVEL_STANDARD_WIRE_ENGINE_DONE);
+           (takes_entry == 0 ||
+            api->stand_in(driver_host_engine(importer), takes_entry, (const void **)&stood->takes) ==
+                WEIVEL_STANDARD_WIRE_ENGINE_DONE);
 }
 
 static int measure_called_repetition(const mirrors *stood, call_samples *samples, engine_calls *result,
@@ -551,24 +388,23 @@ static int measure_called_repetition(const mirrors *stood, call_samples *samples
 }
 
 static int measure_called(driver_host *importer, uint64_t connection, engine_calls *result) {
-    watched_connection watched;
+    driver_host_watch watch;
     mirrors stood = {NULL, NULL};
     call_samples samples;
-    platform_watchdog *watchdog;
+    int watching;
     int usable;
     int repetition;
-    watched.driver = importer->driver;
-    watched.connection = connection;
     samples.small = malloc(sizeof(double) * ENGINE_CALLS);
     samples.large = NULL;
     samples.callbacks = malloc(sizeof(double) * ENGINE_CALLS);
-    watchdog = platform_watchdog_start(CALLS_DEADLINE_MILLISECONDS, end_hung_calls, &watched);
-    usable = watchdog != NULL && samples.small != NULL && samples.callbacks != NULL &&
+    watching = driver_host_watch_start(&watch, importer, connection, CALLS_DEADLINE_MILLISECONDS,
+                                       "the engine's calls");
+    usable = watching && samples.small != NULL && samples.callbacks != NULL &&
              stand_called_mirrors(importer, &stood);
     for (repetition = 0; usable && repetition < REPETITIONS; repetition++) {
         usable = measure_called_repetition(&stood, &samples, result, repetition);
     }
-    platform_watchdog_stop(watchdog);
+    driver_host_watch_stop(&watch);
     result->callback_measured = usable && stood.takes != NULL;
     free(samples.small);
     free(samples.callbacks);
@@ -580,23 +416,18 @@ int engine_calls_measure(const char *endpoint, const uint8_t *secret, engine_cal
     uint64_t connection = 0;
     int usable;
     memset(result, 0, sizeof *result);
-    usable = host_make(&importer) &&
-             weivel_standard_wire_driver_api()->contract(engine_of(&importer), ENGINE_PROBE_CAPABILITY,
+    usable = driver_host_make(&importer, probe_standing) &&
+             weivel_standard_wire_driver_api()->contract(driver_host_engine(&importer), ENGINE_PROBE_CAPABILITY,
                                                          wire_probe_description(),
                                                          NULL) == WEIVEL_STANDARD_WIRE_ENGINE_DONE &&
-             weivel_standard_wire_driver_api()->contract(engine_of(&importer), ENGINE_TAKES_CAPABILITY,
+             weivel_standard_wire_driver_api()->contract(driver_host_engine(&importer), ENGINE_TAKES_CAPABILITY,
                                                          wire_takes_definition_description(),
                                                          NULL) == WEIVEL_STANDARD_WIRE_ENGINE_DONE &&
-             connect_within(&importer, endpoint, secret, &connection) &&
+             driver_host_connect(&importer, NULL, endpoint, secret, "host", &connection) &&
              measure_called(&importer, connection, result);
-    if (connection != 0) {
-        weivel_standard_wire_driver_end(importer.driver, connection);
-        if (host_read(&importer, &importer.entry) != 0 &&
-            !host_await(&importer, &importer.withdrawn, SETUP_MILLISECONDS)) {
-            fprintf(stderr, "the probe's mirror was never withdrawn once its connection ended\n");
-            usable = 0;
-        }
+    if (connection != 0 && !driver_host_end(&importer, connection, "the probe's mirror")) {
+        usable = 0;
     }
-    host_free(&importer);
+    driver_host_free(&importer);
     return usable;
 }

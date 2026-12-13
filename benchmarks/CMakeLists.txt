@@ -30,7 +30,7 @@ else()
     set(benchmark_standard ${PROJECT_SOURCE_DIR}/siblings/standard)
 endif()
 
-add_executable(weivel-benchmark-cross-process cross_process.c cross_process_platform.c benchmark_samples.c
+add_executable(weivel-benchmark-cross-process cross_process.c cross_process_platform.c benchmark_samples.c driver_host.c
     engine_loopback.c engine_probe.c engine_round_trip.c)
 target_link_libraries(weivel-benchmark-cross-process PRIVATE weivel_standard wire_probe_library)
 target_include_directories(weivel-benchmark-cross-process PRIVATE ${benchmark_standard}/test/wire)
@@ -60,7 +60,7 @@ weivel_describe(tick_world_library
     EXPORT TICK_WORLD_API
     SERVICE tick_world SYMBOL tick_world_description)
 
-add_executable(weivel-benchmark-tick tick.c tick_frames.c tick_event.c tick_cross_process.c tick_world_step.c
+add_executable(weivel-benchmark-tick tick.c tick_frames.c tick_event.c tick_cross_process.c tick_world_step.c driver_host.c
     cross_process_platform.c benchmark_samples.c)
 target_link_libraries(weivel-benchmark-tick PRIVATE weivel_standard tick_world_library)
 set_target_properties(weivel-benchmark-tick PROPERTIES INTERPROCEDURAL_OPTIMIZATION OFF)

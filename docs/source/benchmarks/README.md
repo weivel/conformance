@@ -8,6 +8,8 @@ The benchmarks folder holds the core control call benchmark, the cross-process r
 - [cross_process.c](../../../benchmarks/cross_process.c) - `weivel-benchmark-cross-process measure`, `gate <budget-file>` and `call <endpoint>`: the echoing server, timed round trips of a 64-byte and a 1 MiB frame, the engine's rows after them, and the budget read per platform, an engine row judged only once it has a line
 - [cross_process_platform.c](../../../benchmarks/cross_process_platform.c) - the server process started and ended, a fresh endpoint and secret, the clock and a pause, a lock, threads and a gate, on each platform
 - [cross_process_platform.h](../../../benchmarks/cross_process_platform.h) - `server_process` and the platform calls the program makes
+- [driver_host.c](../../../benchmarks/driver_host.c) - a wire driver for a measurement: its callbacks recorded under a lock, the mirror it stands, serving one connection, connecting, ending, and the watchdog that ends a hung connection
+- [driver_host.h](../../../benchmarks/driver_host.h) - `driver_host`, which both the engine rows and the tick program drive their drivers through
 - [engine_loopback.c](../../../benchmarks/engine_loopback.c) - `engine-loopback`: two engines on one thread, each one's bytes fed to the other, timing `scalars` through the staged `call`
 - [engine_probe.c](../../../benchmarks/engine_probe.c) - the C providers of the probe and `takes` the engine measurements serve, and their export to an engine
 - [engine_probe.h](../../../benchmarks/engine_probe.h) - the probe's and `takes`' capabilities, the probe's `scalars` operation, and the provider calls
