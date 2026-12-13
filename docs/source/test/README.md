@@ -7,8 +7,8 @@ The kit's own tests, in two kinds. The C tests (`*_test.c`, each an executable t
 - [check.h](../../../test/check.h) - the `CHECK` macro, the text comparison, and the summary every C test exits with
 - [checks_test.cmake](../../../test/checks_test.cmake) - every purity, names, parity and layers scenario, each planting its tree and asserting the exit code and output
 - [core_gate_test.cmake](../../../test/core_gate_test.cmake) - every core gate scenario against the fixture libraries and the real core, skipped on a platform it was not written for
-- [cross_process_call_test.cmake](../../../test/cross_process_call_test.cmake) - the cross-process program's `serve-engine` and its `call` mode run at one endpoint at once, and the caller held to both rows and their five repetitions
 - [corpus_test.c](../../../test/corpus_test.c) - the committed corpus: counts per directory, `covers`, every op, each refusal of a corpus, tiers by path, and every standard vector passing
+- [cross_process_call_test.cmake](../../../test/cross_process_call_test.cmake) - the cross-process program's `serve-engine` and its `call` mode run at one endpoint at once, and the caller held to both rows and their five repetitions
 - [fixtures/](fixtures/) - what the tests plant or load, the core gate's C fixtures among them
 - [language_budget_test.cmake](../../../test/language_budget_test.cmake) - a language budget file read line by line and held to its format, its required gates on every platform and backend, its margins, and each engine row to the files spec 10.11 gives it
 - [languages_list_test.cmake](../../../test/languages_list_test.cmake) - pins `checks/languages.txt` to its exact lines
