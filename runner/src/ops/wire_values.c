@@ -290,6 +290,9 @@ const weivel_standard_description *wire_contract_named(const char *name) {
     if (strcmp(name, "carries_description") == 0) {
         return wire_carries_description_description();
     }
+    if (strcmp(name, "cancellable") == 0) {
+        return wire_cancellable_description();
+    }
     return strcmp(name, "ninefold") == 0 ? wire_ninefold_description() : NULL;
 }
 

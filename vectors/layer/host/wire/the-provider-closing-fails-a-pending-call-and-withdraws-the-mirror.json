@@ -99,6 +99,7 @@
           "outcome alpha activated no-detail",
           "tick 1 first",
           "log alpha info \"waiting 9\"",
+          "log alpha info \"cancelled 9\"",
           "stop"
         ]
       },

@@ -556,7 +556,9 @@ plugin's name is its manifest's import name:
   reaches it, and answers REFUSED with the detail `ticket <ticket> was cancelled`; until the plugin is deactivated,
   `the provider stopped`; or for at most 10 seconds, `ticket <ticket> was never cancelled`;
 - `cancel` answers `cancelled` 1 when a wait on the ticket is in flight, ending it and writing `cancelled <ticket>` once
-  it has, and 0, ending nothing, otherwise;
+  it has, and 0, ending nothing, otherwise. The header tags it `@cancels wait`, so when a connection ends while the
+  exporting program serves a `wait` across it, the program runs `cancel` with that wait's ticket, which ends the wait
+  at once (the standard's `docs/descriptions.md`, "What a dropped connection cancels");
 - each release frees what it is handed, and a refusal's `fix` is the implementation's own.
 
 **What crosses** between the two programs, the list, a call's and a release's payload and an answer, is the wire's,
@@ -589,6 +591,10 @@ both hold the same secret but in the last vector.
   another thread, and the cancel reaches the wait in flight, which answers it was cancelled;
 - `host/wire/the-provider-closing-fails-a-pending-call-and-withdraws-the-mirror`: `beta` waits on ticket 9, the exporter
   is stopped once `alpha` writes `waiting 9`, and the wait fails with a detail, after which `beta` reaches no relay;
+  the exporter's run ends the connection before it deactivates `alpha`, so the wait it serves is cancelled first;
+- `host/wire/a-dropped-connection-cancels-the-wait-it-serves`: `beta` waits on ticket 11 and the exporter is stopped
+  once `alpha` writes `waiting 11`; the connection's end runs `cancel` on the wait `alpha` serves, which writes
+  `cancelled 11` and answers at once, before the exporter deactivates `alpha` and stops;
 - `host/wire/a-dropped-connection-releases-its-handles`: `beta` reads one count of a run and keeps the run, and `alpha`
   hears it released once the program `beta` ran in ended;
 - `host/wire/a-wrong-secret-imports-nothing`: the import's secret is not the export's, so the program witnessed imports

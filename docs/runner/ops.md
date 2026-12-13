@@ -149,10 +149,12 @@ blocking, and a nested definition called until the answer that carried it is rel
 
 Asks the standard's codec (`weivel/wire.h`) about one contract of its test library `weivel_standard_wire_probe`
 (`test/wire/probe.h` and `test/wire/kinds.h` of the standard): `probe`, which reaches every kind of bytes the wire
-carries, or `takes_definition`, `answers_definition`, `carries_definition`, `carries_description` and `ninefold`, which carry a
-definition handed in (and one lent for the call alone, and one through a blocking operation), one answered, an answer
-holding one, a definition described beside its description in either order or several in a list, and a definition of
-nine operations, whose offered mask spans two bytes. `given.contract` names it, and the rest of `given` says which of five
+carries, or `takes_definition`, `answers_definition`, `carries_definition`, `carries_description`, `ninefold` and
+`cancellable`, which carry a definition handed in (and one lent for the call alone, and one through a blocking
+operation), one answered, an answer holding one, a definition described beside its description in either order or
+several in a list, a definition of nine operations, whose offered mask spans two bytes, and a definition whose
+description, written by `weivel-describe` from both forms of the `@cancels` tag, carries its cancels: `cancel` copying
+`wait`'s `ticket`, and `cancel_handling` copying `argument.token` through a pointer to a struct with a `size`. `given.contract` names it, and the rest of `given` says which of five
 questions is asked. A `given` holding any other key, both `value` and `bytes`, `staged` without `bytes`, or an
 `operation` or a `part` with neither, asks no question and is answered nothing, so a misspelt key cannot turn a call
 into a contract question:
