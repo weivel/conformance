@@ -3,8 +3,8 @@
 #
 # A timing verdict from an unoptimised build means nothing, so a RELEASE_ONLY test skips (exit 77) anywhere else.
 # REPORTS_THE_FASTEST holds a measure to rev 52: every row, a hyphenated measure or a `_nanoseconds` statistic, but the
-# derived ratio and spread prints its repetitions, as many as `repetitions_a_row` says, and reports the lowest of them,
-# and a ratio printed is of the reported values.
+# derived ratios (`<row>-over-<row>`) and spread prints its repetitions, as many as `repetitions_a_row` says, and reports
+# the lowest of them, and a ratio printed is of the reported values.
 
 function(value_of_row lines name result)
     foreach(line IN LISTS lines)
@@ -35,15 +35,15 @@ function(check_the_fastest_is_reported lines count line)
     endif()
 endfunction()
 
-function(check_the_ratio_is_of_the_reported lines)
-    value_of_row("${lines}" engine-round-trip-64 engine)
-    value_of_row("${lines}" round-trip-64-median transport)
-    value_of_row("${lines}" engine-over-transport ratio)
+function(check_the_ratio_is_of_the_reported lines ratio_row numerator_row denominator_row)
+    value_of_row("${lines}" ${numerator_row} numerator)
+    value_of_row("${lines}" ${denominator_row} denominator)
+    value_of_row("${lines}" ${ratio_row} ratio)
     string(REPLACE "." "" thousandths "${ratio}")
-    math(EXPR expected "(${engine} * 1000 + ${transport} / 2) / ${transport}")
+    math(EXPR expected "(${numerator} * 1000 + ${denominator} / 2) / ${denominator}")
     math(EXPR difference "${thousandths} - ${expected}")
     if(difference GREATER 1 OR difference LESS -1)
-        message(FATAL_ERROR "engine-over-transport ${ratio} is not ${engine} over ${transport}")
+        message(FATAL_ERROR "${ratio_row} ${ratio} is not ${numerator} over ${denominator}")
     endif()
 endfunction()
 
@@ -59,7 +59,7 @@ function(check_reports_the_fastest output)
         if(line MATCHES "^([a-z0-9]+(-[a-z0-9]+)+|[a-z0-9_]+_nanoseconds) [0-9.]+$")
             set(row ${CMAKE_MATCH_1})
         endif()
-        if(row AND NOT row MATCHES "^(engine-over-transport|spread_nanoseconds)$")
+        if(row AND NOT row MATCHES "^([a-z0-9-]+-over-[a-z0-9-]+|spread_nanoseconds)$")
             set(repetitions)
             foreach(candidate IN LISTS lines)
                 if(candidate MATCHES "^repetitions ${row} ")
@@ -73,8 +73,13 @@ function(check_reports_the_fastest output)
         endif()
     endforeach()
     if(lines MATCHES "engine-over-transport ")
-        check_the_ratio_is_of_the_reported("${lines}")
+        check_the_ratio_is_of_the_reported("${lines}" engine-over-transport engine-round-trip-64 round-trip-64-median)
     endif()
+    foreach(path described event cross-process)
+        if(lines MATCHES "tick-${path}-over-one-binary ")
+            check_the_ratio_is_of_the_reported("${lines}" tick-${path}-over-one-binary tick-${path} tick-one-binary)
+        endif()
+    endforeach()
 endfunction()
 
 if(RELEASE_ONLY AND NOT CONFIG STREQUAL "Release")

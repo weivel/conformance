@@ -47,6 +47,33 @@ if(benchmark_standalone)
     return()
 endif()
 
+add_library(tick_world_library SHARED tick_world_provider.c tick_world_step.c)
+target_compile_definitions(tick_world_library PRIVATE TICK_WORLD_BUILDING)
+conformance_strict_warnings(tick_world_library)
+set_target_properties(tick_world_library PROPERTIES
+    OUTPUT_NAME weivel_conformance_tick_world
+    C_VISIBILITY_PRESET hidden
+    INTERPROCEDURAL_OPTIMIZATION OFF)
+weivel_describe(tick_world_library
+    HEADERS ${benchmark_standard}/include/weivel/services.h ${CMAKE_CURRENT_SOURCE_DIR}/tick_world.h
+    PREFIX tick_world_described_
+    EXPORT TICK_WORLD_API
+    SERVICE tick_world SYMBOL tick_world_description)
+
+add_executable(weivel-benchmark-tick tick.c tick_frames.c tick_event.c tick_cross_process.c tick_world_step.c
+    cross_process_platform.c benchmark_samples.c)
+target_link_libraries(weivel-benchmark-tick PRIVATE weivel_standard tick_world_library)
+set_target_properties(weivel-benchmark-tick PROPERTIES INTERPROCEDURAL_OPTIMIZATION OFF)
+conformance_strict_warnings(weivel-benchmark-tick)
+target_compile_definitions(weivel-benchmark-tick PRIVATE _CRT_SECURE_NO_WARNINGS)
+if(NOT WIN32)
+    target_link_libraries(weivel-benchmark-tick PRIVATE ${CMAKE_THREAD_LIBS_INIT})
+endif()
+if(NOT MSVC)
+    target_link_libraries(tick_world_library PRIVATE m)
+    target_link_libraries(weivel-benchmark-tick PRIVATE m)
+endif()
+
 add_executable(weivel-benchmark-control-call control_call.c)
 target_link_libraries(weivel-benchmark-control-call PRIVATE weivel_core)
 conformance_strict_warnings(weivel-benchmark-control-call)
@@ -75,6 +102,11 @@ endforeach()
 benchmark_test(benchmark_gate_holds_the_committed_budget weivel-benchmark-control-call 0 gate ${CMAKE_CURRENT_SOURCE_DIR}/budget.txt
     -DRELEASE_ONLY=ON)
 set_tests_properties(benchmark_gate_holds_the_committed_budget PROPERTIES LABELS release-benchmark)
+
+set(every_tick_row tick-one-binary.*tick-described.*tick-event.*tick-cross-process)
+set(every_tick_ratio tick-described-over-one-binary.*tick-event-over-one-binary.*tick-cross-process-over-one-binary)
+benchmark_test(tick_brief_reports_every_row weivel-benchmark-tick 0 brief ""
+    -DMUST_MATCH=${every_tick_row}.*${every_tick_ratio} -DREPORTS_THE_FASTEST=ON)
 
 set(cross_process_fixtures ${PROJECT_SOURCE_DIR}/test/fixtures/cross-process)
 set(every_row round-trip-1mib-median.*engine-loopback.*engine-round-trip-1mib.*engine-callback.*engine-pipelined)
@@ -207,6 +239,17 @@ foreach(language typescript rust)
             -DLANGUAGE=${language} -DLANGUAGES=${PROJECT_SOURCE_DIR}/checks/languages.txt
             -P ${PROJECT_SOURCE_DIR}/test/language_budget_test.cmake)
 endforeach()
+foreach(language typescript rust)
+    add_test(NAME language_budget_accepts_every_tick_row_of_${language}
+        COMMAND ${CMAKE_COMMAND} -DBUDGET=${language_budget_fixtures}/tick-rows-of-${language}.txt -DEXPECTED=valid
+            -DLANGUAGE=${language} -DLANGUAGES=${PROJECT_SOURCE_DIR}/checks/languages.txt
+            -P ${PROJECT_SOURCE_DIR}/test/language_budget_test.cmake)
+endforeach()
+add_test(NAME language_budget_refuses_a_tick_row_of_another_language
+    COMMAND ${CMAKE_COMMAND} -DBUDGET=${language_budget_fixtures}/tick-row-of-another-language.txt -DEXPECTED=invalid
+        -DMUST_MATCH=names.tick-methods,.a.row.typescript.s.file.does.not.carry -DLANGUAGE=typescript
+        -DLANGUAGES=${PROJECT_SOURCE_DIR}/checks/languages.txt
+        -P ${PROJECT_SOURCE_DIR}/test/language_budget_test.cmake)
 add_test(NAME language_budget_refuses_an_engine_row_of_another_language
     COMMAND ${CMAKE_COMMAND} -DBUDGET=${language_budget_fixtures}/engine-row-of-another-language.txt -DEXPECTED=invalid
         -DMUST_MATCH=names.engine-serve,.a.row.typescript.s.file.does.not.carry -DLANGUAGE=typescript
