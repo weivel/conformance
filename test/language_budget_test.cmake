@@ -6,7 +6,8 @@
 # or on none. An optional ratio gate need not appear, and once it appears on one platform or backend it appears on every
 # platform of every backend the file names. Given the language, `described-call` is required unless the languages list
 # exempts the language from `description/binding`, since every other language binds descriptions, and an engine row
-# spec 10.11 gives only some languages' files is refused in any other language's.
+# spec 10.11 gives only some languages' files, or a tick row only one language's calling form makes, is refused in any
+# other language's.
 
 cmake_minimum_required(VERSION 3.15)
 
@@ -26,11 +27,13 @@ $" "" language_line "${language_line}")
     endif()
 endif()
 set(ratio_gate_name "^(control-call|library-call|described-call|blocking-call|engine-call-to-c|engine-callback|\
-engine-call|engine-stand-in|engine-run|engine-invoke|engine-serve|engine-pipelined)(-[a-z0-9]+)?$")
-set(engine_rows_of_some engine-call engine-call-to-c engine-stand-in engine-run engine-invoke engine-serve
-    engine-pipelined)
-set(engine_rows_of_typescript engine-call engine-call-to-c engine-stand-in engine-run engine-invoke engine-pipelined)
-set(engine_rows_of_rust engine-stand-in engine-run engine-serve)
+engine-call|engine-stand-in|engine-run|engine-invoke|engine-serve|engine-pipelined|tick-methods|tick-bound-call|\
+tick-plugin-to-plugin|tick-event)(-[a-z0-9]+)?$")
+set(rows_of_some engine-call engine-call-to-c engine-stand-in engine-run engine-invoke engine-serve
+    engine-pipelined tick-methods tick-bound-call tick-plugin-to-plugin)
+set(rows_of_typescript engine-call engine-call-to-c engine-stand-in engine-run engine-invoke engine-pipelined
+    tick-plugin-to-plugin)
+set(rows_of_rust engine-stand-in engine-run engine-serve tick-methods tick-bound-call)
 set(named_bases "")
 set(noise_bounds quiet-noise worst-noise noise-margin)
 set(platforms linux windows macos)
@@ -69,8 +72,8 @@ else()
             endif()
             if(NOT known)
                 list(APPEND problems "'${line}' names no ratio gate or noise bound")
-            elseif(DEFINED LANGUAGE AND base IN_LIST engine_rows_of_some
-                    AND NOT base IN_LIST engine_rows_of_${LANGUAGE})
+            elseif(DEFINED LANGUAGE AND base IN_LIST rows_of_some
+                    AND NOT base IN_LIST rows_of_${LANGUAGE})
                 list(APPEND problems "'${line}' names ${base}, a row ${LANGUAGE}'s file does not carry")
             elseif(NOT platform IN_LIST platforms)
                 list(APPEND problems "'${line}' names no known platform")

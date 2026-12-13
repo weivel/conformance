@@ -114,6 +114,58 @@ samples the commit that adds them lists, the six absolute rows taking 2.5 times 
 row carried on any platform must be carried on this one, or the gate exits 2, so a row cannot be judged on one runner
 and silently skipped on another.
 
+## The whole tick benchmark
+
+`weivel-benchmark-tick measure` measures what a game's frame costs when its world step is a plugin (rev 55): many
+bodies, each stepped once a frame through a plugin call, against the same work built as one binary with plain C calls.
+The world is 4,096 bodies seeded from one fixed seed through SplitMix64, each a position across, a height and a speed
+each way, all doubles. A frame steps every body once through `step` of the `tick_world` contract
+(`benchmarks/tick_world.h`): gravity, its motion wrapped across a world 4,096 wide, a gust fixed by the frame's number,
+and a bounce off terrain laid out as three octaves of value noise, the world generation, in `tick_world_step.c`. The
+step uses no function of the platform's libm but `floor`, so a language can write the very same step. Each body's
+answer is its input on the next frame.
+
+Every row is in nanoseconds a frame, the median of its timed frames, and reports the fastest of 5 repetitions (rev 52),
+each repetition seeding the world again and warming up again:
+
+| Row | Each body stepped |
+| --- | --- |
+| `tick-one-binary` | by a plain call of `tick_world_step`, compiled into the program |
+| `tick-described` | through the `tick_world` definition the plugin library `weivel_conformance_tick_world` answers, `step` read from the definition on every call as a host calls it; weivel-describe describes the library's contract, and its `step` is the library's own copy of the same step |
+| `tick-event` | by one event of the standard's event bus (`weivel/event_bus.h`): the plugin `tick.host` publishes a number naming the body on `tick.step`, the frame's events are delivered once, and the listener of the plugin `tick.physics` steps the body it names with a plain call; the queue holds a whole world, so none is dropped |
+| `tick-cross-process` | through a driver's stand-in for the same provider, which a driver serves through libffi in a second process, this program started again as `serve-tick`; one call a body |
+
+`tick-described-over-one-binary`, `tick-event-over-one-binary` and `tick-cross-process-over-one-binary` are each row over
+`tick-one-binary`, ratios of the reported values printed to three places. The described definition's target is 1.0:
+between native code a call through a definition is one indirect call.
+
+**Why the comparison is fair.** Both paths run the one source, `tick_world_step.c`, compiled into the program and into
+the plugin library, each in a translation unit of its own and with link-time optimisation off on both, so the compiler
+can inline neither call nor vectorise across the bodies on either path; a plugin's boundary cannot be crossed by the
+compiler, and the one binary is built so the compiler does not cross it either. No frame folds away, since each body's
+answer feeds the next frame. Every repetition of every row must leave the very world the one binary leaves after the
+same frames, compared as an FNV-1a checksum of the bodies' bytes, or the run ends with 2: a path that skipped, repeated
+or changed one step fails rather than reading fast. The checksum prints as `tick_world_checksum`. A language's harness
+compares its paths against its own one binary rather than this checksum, since a compiler may fuse a multiply and an
+add on one platform and not on another.
+
+**How it is sampled.** 20 frames warm up and 200 are timed, each frame timed on its own. The three rows in this process
+take turns within each repetition, since the noise comes and goes in time; the row across processes runs after every one
+of them, so on Linux and macOS its server is forked while this process runs no thread of its own. A frame across
+processes is 4,096 round trips, so that row warms up 1 frame and times 2, under a watchdog that ends its connection after
+120 seconds. It prints `platform`, the counts and the checksum, then each row with its repetitions on the line after it,
+`repetitions <row> <first> ... <fifth>`, then the three ratios. `brief` runs the same rows on 256 bodies, 2 frames to warm
+up and 8 timed, 1 and 1 across processes, and `tick_brief_reports_every_row` runs it in every build and holds it to rev
+52's reporting. A whole `measure` took about 10 seconds in a Release build on a Windows workstation, nearly all of it
+across processes.
+
+Read on that workstation in Release on 2026-12-13, three runs: `tick-one-binary` 115.8 to 125.0 us a frame, about 29 ns
+a body; `tick-described-over-one-binary` 0.940, 1.001 and 1.000; `tick-event-over-one-binary` 8.85 to 9.98, the bus
+copying and queueing each event; `tick-cross-process` about 432 ms a frame, 105 us a call, 3,450 to 3,680 times the one
+binary, which is why crossing processes is an isolation tool and never a hot path. No row has a budget line: the
+Release readings of CI's runners set them, and the program reports them without judging until then.
+
+
 ## The language benchmark rows
 
 Beside `control-call`, a language that binds descriptions carries the `described-call` row, and a language that moves a
@@ -137,6 +189,25 @@ Each of those five is over `engine-round-trip-64`. Three more are not over it: `
 `engine-callback`; and `engine-pipelined` (`typescript.txt`) is calls with 64 non-blocking calls in flight on one
 connection, the served cap, over the kit's own `engine-pipelined`. All of these
 bounds live in the language's file under `benchmarks/`, and the budgets below state how each row is measured.
+
+A language reports its own calling forms of the whole tick beside them, each a ratio of nanoseconds a frame over the same
+world stepped by a plain call in the language's own one binary, the step called directly with no plugin between:
+
+| Row | File | Each body of the world stepped |
+| --- | --- | --- |
+| `tick-methods` | `rust.txt` | by a Rust consumer through the typed definition of a `tick_world` provider made with Rust's `Methods` |
+| `tick-bound-call` | `rust.txt` | by a Rust consumer through `BoundDefinition::call` on the `tick_world` definition it resolved |
+| `tick-plugin-to-plugin` | `typescript.txt` | by a TypeScript plugin through the `tick_world` of another TypeScript plugin in the same host |
+| `tick-event` | any language's file | by one event of the standard's event bus a body, a listener of the language stepping the body it names |
+
+The shared work is the kit's: a harness writes `tick_world_step.c`'s step in its language with the same constants and
+the same order of operations, seeds the same 4,096 bodies, and times as the kit does, 20 frames to warm up and 200
+timed, the median frame of each of 5 repetitions and the fastest of them reported, the repetitions printed beside it.
+Every path's world must equal the language's own one binary's after the same frames, or the harness reports nothing.
+`language_budget_of_<language>_is_well_formed` accepts `tick-methods` and `tick-bound-call` in `rust.txt` alone and
+`tick-plugin-to-plugin` in `typescript.txt` alone. No line of any of them is guessed (rev 23): a language ships the row
+measured and reported with no line, and the lines come from CI's readings on every platform.
+
 
 ## Benchmark budgets
 
