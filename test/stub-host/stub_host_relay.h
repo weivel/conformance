@@ -4,12 +4,12 @@
 /**
  * @file
  * The relay contract: a definition the stub host implements nowhere and publishes, in
- * `library-publishes-the-relay.json`, under the capability `stub-host.relay`, so a `host/wire/` vector has one
- * program export an implementation a plugin provides and another program call it through its mirror. Its operations
- * cover what crossing must carry: an answered struct and a refusal (`greet`), a stream behind a handle a blocking
- * call answers (`count`, `next`, `release_run`), and a blocking call another call cancels while it is in flight
- * (`wait`, `cancel`). What an implementation answers is stated in the kit's docs/vectors/layer/host.md, so every
- * language's plugin answers alike.
+ * `library-publishes-the-relay.json`, under the capability `stub-host.relay`, so a `host/wire/` vector has one program
+ * export an implementation a plugin provides and another program call it through its mirror. Its operations cover what
+ * crossing must carry: an answered struct and a refusal (`greet`), a stream behind a handle a blocking call answers
+ * (`count`, `next`, `release_run`), and a blocking call another call cancels while it is in flight (`wait`, `cancel`),
+ * which a connection's end cancels too, since `cancel` is tagged `@cancels wait`. What an implementation answers is
+ * stated in the kit's docs/vectors/layer/host.md, so every language's plugin answers alike.
  */
 
 #include <stdint.h>
@@ -64,7 +64,7 @@ typedef struct stub_host_relay {
      */
     weivel_status (*wait)(void *context, uint64_t ticket, weivel_standard_service_refusal *refusal);
     /**
-     * Cancels the wait on `ticket` in flight, if one is.
+     * Cancels the wait on `ticket` in flight, if one is. @cancels wait so a connection's end cancels a wait it serves.
      *
      * @param cancelled answers 1 when a wait on the ticket was in flight and is now cancelled, else 0. Required.
      */

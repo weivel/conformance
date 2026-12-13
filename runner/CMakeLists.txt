@@ -20,7 +20,8 @@ weivel_describe(wire_probe_library
     SERVICE answers_definition SYMBOL wire_answers_definition_description
     SERVICE carries_definition SYMBOL wire_carries_definition_description
     SERVICE carries_description SYMBOL wire_carries_description_description
-    SERVICE ninefold SYMBOL wire_ninefold_description)
+    SERVICE ninefold SYMBOL wire_ninefold_description
+    SERVICE cancellable SYMBOL wire_cancellable_description)
 
 add_library(conformance_runner STATIC
     src/answer.c
