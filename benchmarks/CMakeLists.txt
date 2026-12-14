@@ -175,9 +175,11 @@ foreach(platform linux windows macos)
     endforeach()
 endforeach()
 file(WRITE ${engine_one_budget} "${engine_one_lines}")
+# The ratio's budget cannot go below 1 and an engine round trip may match the bare transport's, so only the
+# nanosecond rows are certain to be over; the ratio row is held to being judged against its budget.
 set(over engine-loopback.[0-9]+.ns.is.over.*engine-callback.[0-9]+.ns.is.over.*engine-pipelined.[0-9]+.ns.is.over)
 benchmark_test(cross_process_gate_exits_over_an_engine_budget weivel-benchmark-cross-process 1 gate
-    ${engine_one_budget} -DMUST_MATCH=${over}.*engine-over-transport.[0-9.]+.is.over)
+    ${engine_one_budget} -DMUST_MATCH=budget.engine-over-transport.1[.]000.*${over})
 set(engine_elsewhere_budget ${CMAKE_CURRENT_BINARY_DIR}/cross-process-engine-elsewhere.txt)
 file(WRITE ${engine_elsewhere_budget} "${bare_lines}engine-round-trip-64 ${another_platform} 1000000\n")
 benchmark_test(cross_process_gate_refuses_an_engine_row_without_this_platform weivel-benchmark-cross-process 2 gate
