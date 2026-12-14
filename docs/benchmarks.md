@@ -53,7 +53,7 @@ three above or of the engine's seven below and the platform `linux`, `windows` o
 one space apart and the number a plain decimal of at least 1 (no sign, exponent or hex), a CRLF line end read as a line
 end. The budgets are 2.5 times each platform's highest reading in CI's own Release measurements, the medians from the
 medians and the p99 from the p99, as the core's control call's were, and not the S-102 spike's figures on a workstation.
-They are the fastest repetitions of the standard's drift job at 82d5b16 on 2026-12-12 (runs 49000834169 and
+They are the fastest repetitions of the standard's drift job at f387e6c on 2026-12-12 (runs 49000834169 and
 49002021922), every row but the ratio budgeted, the engine's included. The two runs differed most between runners, not
 within one: Windows read the bare 1 MiB at 671 and 238 us and the engine's 64-byte call at 157 and 85 us, so a
 budget is 2.5 times the slower runner's reading. Highest readings: Linux 20.4 us median, 30.9 us p99, 176 us for 1
