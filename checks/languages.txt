@@ -35,5 +35,5 @@ typescript name package-lock.json
 typescript pattern tsconfig*.json
 typescript source-root src
 typescript test-root test
-# TypeScript exports and imports calls between programs in Task 4 of S-102, weivel's records; this line ends with it.
-typescript layer-exempt host/wire
+# TypeScript's Node-API addon is C glue over the standard's wire engine (records spec 10.6, rev 30), kept under addon/.
+typescript prefix addon/
