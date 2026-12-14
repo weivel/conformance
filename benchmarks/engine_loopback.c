@@ -391,7 +391,7 @@ static int call_scalars(loop_pair *pair, uint32_t flags) {
     area.in = staged;
     area.in_capacity = sizeof staged;
     pair->importer.answered_call = 0;
-    if (pair->importer.api->call(pair->importer.engine, &area, pair->importer.entry, ENGINE_PROBE_SCALARS, &call) !=
+    if (pair->importer.api->call(pair->importer.engine, &area, pair->importer.entry, ENGINE_PROBE_SCALARS, 0, &call) !=
         WEIVEL_STANDARD_WIRE_ENGINE_DONE) {
         return 0;
     }
