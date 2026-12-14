@@ -37,7 +37,7 @@ set(expected
     "typescript pattern tsconfig*.json"
     "typescript source-root src"
     "typescript test-root test"
-    "typescript layer-exempt host/wire")
+    "typescript prefix addon/")
 
 file(STRINGS "${LANGUAGES}" lines)
 set(found "")
