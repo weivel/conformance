@@ -1,14 +1,17 @@
 {
-  "format": 2,
+  "format": 3,
   "name": "conformance",
   "description": "weivel's behaviour as vectors, the C runner that sits the core against them, and the drift checks every weivel repo runs.",
   "topics": [
     "weivel"
   ],
-  "standard": {
-    "version": 10,
-    "oldest": 1
-  },
+  "standards": [
+    {
+      "name": "kit",
+      "version": 10,
+      "oldest": 1
+    }
+  ],
   "dependencies": [
     {
       "id": "git:48f4f179323bba14d0bbde60183da7c9d50acdbb",
