@@ -31,7 +31,7 @@ else()
 endif()
 
 add_executable(weivel-benchmark-cross-process cross_process.c cross_process_platform.c benchmark_samples.c driver_host.c
-    engine_loopback.c engine_probe.c engine_round_trip.c)
+    engine_loopback.c engine_probe.c engine_round_trip.c probe_peer.c)
 target_link_libraries(weivel-benchmark-cross-process PRIVATE weivel_standard wire_probe_library)
 target_include_directories(weivel-benchmark-cross-process PRIVATE ${benchmark_standard}/test/wire)
 if(NOT WIN32)
@@ -116,6 +116,20 @@ add_test(NAME cross_process_call_measures_another_programs_export
     COMMAND ${CMAKE_COMMAND} -DPROGRAM=$<TARGET_FILE:weivel-benchmark-cross-process>
         -P ${PROJECT_SOURCE_DIR}/test/cross_process_call_test.cmake)
 set_tests_properties(cross_process_call_measures_another_programs_export PROPERTIES TIMEOUT 120)
+
+add_executable(probe_peer_test ${PROJECT_SOURCE_DIR}/test/probe_peer_test.c driver_host.c engine_probe.c
+    cross_process_platform.c)
+target_link_libraries(probe_peer_test PRIVATE weivel_standard wire_probe_library)
+target_include_directories(probe_peer_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${benchmark_standard}/test/wire)
+if(NOT WIN32)
+    target_link_libraries(probe_peer_test PRIVATE ${CMAKE_THREAD_LIBS_INIT})
+endif()
+conformance_strict_warnings(probe_peer_test)
+target_compile_definitions(probe_peer_test PRIVATE _CRT_SECURE_NO_WARNINGS)
+add_test(NAME probe_peer_serves_every_operation_and_prints_each_call_and_release
+    COMMAND ${CMAKE_COMMAND} -DPROGRAM=$<TARGET_FILE:weivel-benchmark-cross-process>
+        -DCALLER=$<TARGET_FILE:probe_peer_test> -P ${PROJECT_SOURCE_DIR}/test/probe_peer_test.cmake)
+set_tests_properties(probe_peer_serves_every_operation_and_prints_each_call_and_release PROPERTIES TIMEOUT 120)
 benchmark_test(cross_process_gate_exits_over_budget weivel-benchmark-cross-process 1 gate
     ${cross_process_fixtures}/one-nanosecond.txt)
 benchmark_test(cross_process_gate_refuses_a_missing_budget weivel-benchmark-cross-process 2 gate
