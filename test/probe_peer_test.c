@@ -13,6 +13,10 @@
 #define LINES_CAPACITY 64
 
 static const char *const EXPECTED_LINES[] = {
+    "called reflect",    "released refusal",   "called tree",         "released refusal",
+    "called find",       "released refusal",   "called find a",       "released refusal",
+    "called find a",     "released refusal",   "called open",         "released refusal",
+    "called step",       "called outline",     "released refusal",
     "called scalars",    "called reflect",     "released reflection", "called tree",
     "released tree",     "called find b",      "called find z",       "released refusal",
     "called open walk",  "called step walk",   "called step walk",    "released cursor walk",
@@ -141,14 +145,75 @@ static int calls_outline(const probe *peer) {
     return echoed || failed("outline did not answer the outline it was handed");
 }
 
+/** Holds one refusal to its detail and to having a fix, then releases it. */
+static int refused_with(const probe *peer, weivel_status status, weivel_standard_service_refusal *refusal,
+                        const char *detail) {
+    int refused = status == WEIVEL_STATUS_REFUSED && refusal->detail != NULL &&
+                  strcmp(refusal->detail, detail) == 0 && refusal->fix != NULL;
+    if (!refused) {
+        fprintf(stderr, "expected a refusal with a fix saying '%s', got status %d saying '%s'\n", detail, (int)status,
+                refusal->detail == NULL ? "" : refusal->detail);
+    }
+    peer->release_refusal(peer->context, refusal);
+    return refused;
+}
+
+static int refuses_a_missing_struct(const probe *peer) {
+    probe_reflection reflection = WEIVEL_INIT(probe_reflection);
+    weivel_standard_value_tree answered = WEIVEL_INIT(weivel_standard_value_tree);
+    probe_outline copy = WEIVEL_INIT(probe_outline);
+    weivel_standard_service_refusal refusal = WEIVEL_INIT(weivel_standard_service_refusal);
+    int reflect = refused_with(peer, peer->reflect(peer->context, NULL, &reflection, &refusal), &refusal,
+                               "reflect was handed no sample");
+    int tree = refused_with(peer, peer->tree(peer->context, NULL, &answered, &refusal), &refusal,
+                            "tree was handed no value");
+    int outline = refused_with(peer, peer->outline(peer->context, NULL, &copy, &refusal), &refusal,
+                               "outline was handed no node");
+    return reflect && tree && outline;
+}
+
+static int refuses_a_missing_text(const probe *peer) {
+    static const char *const KEYS[1] = {"a"};
+    static const char *const MISSING_AMONG_KEYS[2] = {"a", NULL};
+    const char *found = NULL;
+    probe_cursor *cursor = NULL;
+    weivel_standard_service_refusal refusal = WEIVEL_INIT(weivel_standard_service_refusal);
+    int key = refused_with(peer, peer->find(peer->context, NULL, KEYS, 1, NULL, 0, &found, &refusal), &refusal,
+                           "find was handed no key");
+    int keys = refused_with(peer, peer->find(peer->context, "a", NULL, 0, NULL, 0, &found, &refusal), &refusal,
+                            "find was handed no keys");
+    int among = refused_with(peer, peer->find(peer->context, "a", MISSING_AMONG_KEYS, 2, NULL, 0, &found, &refusal),
+                             &refusal, "one of find's keys is missing");
+    int label = refused_with(peer, peer->open(peer->context, NULL, &cursor, &refusal), &refusal,
+                             "a walk needs a label");
+    return key && keys && among && label;
+}
+
+/** The contract gives `step` no refusal, so its status is all that crosses. */
+static int refuses_a_missing_cursor(const probe *peer) {
+    double position = 0;
+    int refused = peer->step(peer->context, NULL, NULL, 0, &position) == WEIVEL_STATUS_REFUSED;
+    peer->release_cursor(peer->context, NULL);
+    return refused || failed("step did not refuse a missing cursor");
+}
+
+static int refuses_every_missing_input(const probe *peer) {
+    int structs = refuses_a_missing_struct(peer);
+    int texts = refuses_a_missing_text(peer);
+    int cursor = refuses_a_missing_cursor(peer);
+    return structs && texts && cursor;
+}
+
+/** The missing inputs go first, so that every call after them shows the peer outlived them. */
 static int calls_every_operation(const probe *peer) {
+    int missing = refuses_every_missing_input(peer);
     int scalars = calls_scalars(peer);
     int reflect = calls_reflect(peer);
     int tree = calls_tree(peer);
     int find = calls_find(peer);
     int walk = calls_a_walk(peer);
     int outline = calls_outline(peer);
-    return scalars && reflect && tree && find && walk && outline;
+    return missing && scalars && reflect && tree && find && walk && outline;
 }
 
 static int calls_the_peer(const char *endpoint, const uint8_t *secret) {

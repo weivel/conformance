@@ -24,11 +24,12 @@ static void heard(const char *what, const char *named) {
     fflush(stdout);
 }
 
-static void refuse(weivel_standard_service_refusal *refusal, const char *detail, const char *fix) {
+static weivel_status refused(weivel_standard_service_refusal *refusal, const char *detail, const char *fix) {
     if (refusal != NULL) {
         refusal->detail = detail;
         refusal->fix = fix;
     }
+    return WEIVEL_STATUS_REFUSED;
 }
 
 static weivel_status scalars(void *context, uint32_t flags, uint64_t big, int64_t delta, double ratio, size_t amount,
@@ -46,8 +47,10 @@ static weivel_status scalars(void *context, uint32_t flags, uint64_t big, int64_
 static weivel_status reflect(void *context, const probe_sample *sample, probe_reflection *reflection,
                              weivel_standard_service_refusal *refusal) {
     (void)context;
-    (void)refusal;
     heard("called reflect", NULL);
+    if (sample == NULL) {
+        return refused(refusal, "reflect was handed no sample", "hand the sample reflect answers");
+    }
     reflection->sample = *sample;
     return WEIVEL_STATUS_OK;
 }
@@ -55,10 +58,22 @@ static weivel_status reflect(void *context, const probe_sample *sample, probe_re
 static weivel_status tree(void *context, const weivel_standard_value *value, weivel_standard_value_tree *answered,
                           weivel_standard_service_refusal *refusal) {
     (void)context;
-    (void)refusal;
     heard("called tree", NULL);
+    if (value == NULL) {
+        return refused(refusal, "tree was handed no value", "hand the value tree answers");
+    }
     answered->root = *value;
     return WEIVEL_STATUS_OK;
+}
+
+static int one_is_missing(const char *const *texts, size_t count) {
+    size_t at;
+    for (at = 0; at < count; at++) {
+        if (texts[at] == NULL) {
+            return 1;
+        }
+    }
+    return 0;
 }
 
 /** Answers `key` when `keys` holds it, and refuses otherwise. */
@@ -70,14 +85,22 @@ static weivel_status find(void *context, const char *key, const char *const *key
     (void)bytes;
     (void)length;
     heard("called find", key);
+    if (key == NULL) {
+        return refused(refusal, "find was handed no key", "hand the key to find");
+    }
+    if (keys == NULL) {
+        return refused(refusal, "find was handed no keys", "hand the keys to look in, an empty list for none");
+    }
+    if (one_is_missing(keys, key_count)) {
+        return refused(refusal, "one of find's keys is missing", "hand keys that are all texts");
+    }
     for (at = 0; at < key_count; at++) {
         if (strcmp(keys[at], key) == 0) {
             *found = key;
             return WEIVEL_STATUS_OK;
         }
     }
-    refuse(refusal, "the key is not among the keys", "hand a key the keys hold");
-    return WEIVEL_STATUS_REFUSED;
+    return refused(refusal, "the key is not among the keys", "hand a key the keys hold");
 }
 
 static char *copied(const char *text) {
@@ -89,15 +112,14 @@ static char *copied(const char *text) {
     return copy;
 }
 
-/** Opens a walk at position 0, refusing an empty label. */
+/** Opens a walk at position 0, refusing a missing or an empty label. */
 static weivel_status open_walk(void *context, const char *label, probe_cursor **cursor,
                                weivel_standard_service_refusal *refusal) {
     probe_cursor *made;
     (void)context;
     heard("called open", label);
-    if (label[0] == '\0') {
-        refuse(refusal, "a walk needs a label", "hand a label that is not empty");
-        return WEIVEL_STATUS_REFUSED;
+    if (label == NULL || label[0] == '\0') {
+        return refused(refusal, "a walk needs a label", "hand a label that is not empty");
     }
     made = malloc(sizeof *made);
     if (made == NULL || (made->label = copied(label)) == NULL) {
@@ -109,12 +131,19 @@ static weivel_status open_walk(void *context, const char *label, probe_cursor **
     return WEIVEL_STATUS_OK;
 }
 
-/** Moves the walk on by the number of points it was handed and answers where it lands. */
+/**
+ * Moves the walk on by the number of points it was handed and answers where it lands. The contract gives it no
+ * refusal, so why it refuses goes to stderr.
+ */
 static weivel_status step(void *context, probe_cursor *cursor, const probe_point *points, size_t point_count,
                           double *position) {
     (void)context;
     (void)points;
-    heard("called step", cursor->label);
+    heard("called step", cursor == NULL ? NULL : cursor->label);
+    if (cursor == NULL) {
+        fprintf(stderr, "step was handed no cursor; hand the cursor open answered\n");
+        return WEIVEL_STATUS_REFUSED;
+    }
     cursor->position += (double)point_count;
     *position = cursor->position;
     return WEIVEL_STATUS_OK;
@@ -123,8 +152,10 @@ static weivel_status step(void *context, probe_cursor *cursor, const probe_point
 static weivel_status outline(void *context, const probe_node *node, probe_outline *copy,
                              weivel_standard_service_refusal *refusal) {
     (void)context;
-    (void)refusal;
-    heard("called outline", node->label);
+    heard("called outline", node == NULL ? NULL : node->label);
+    if (node == NULL) {
+        return refused(refusal, "outline was handed no node", "hand the node outline answers");
+    }
     copy->root = *node;
     return WEIVEL_STATUS_OK;
 }

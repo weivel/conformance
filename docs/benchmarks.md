@@ -106,16 +106,19 @@ measured. It judges nothing: the language's harness divides its readings by the 
 `cross_process_call_measures_another_programs_export` runs it against the program's own `serve-engine` in every build.
 
 **The `serve-probe` mode** is a peer a language's suite tests its importer against: a C exporter in another program,
-serving every operation of the probe, so a consumer written in the language calls C across the wire as it would call
-its own language's exporter. `weivel-benchmark-cross-process serve-probe <endpoint>` reads the secret as the servers
-do, exports the probe alone at `endpoint` and serves one connection until it ends. `scalars` answers as `serve-engine`
-does; `reflect`, `tree` and `outline` answer what they were handed; `find` answers its key when its keys hold it and
-refuses otherwise; `open` opens a walk at position 0, refusing an empty label, and each `step` moves it on by the
-number of points handed and answers where it lands. Each call and each release prints one line on stdout as it
-happens, flushed at once: `called scalars`, `called reflect`, `called tree`, `called find <key>`, `called open
-<label>`, `called step <label>` and `called outline <root label>`, then `released reflection`, `released tree`,
-`released outline`, `released refusal` and `released cursor <label>`. Calls run on the engine's pool, so lines of
-calls made at once may come in either order. It times and judges nothing.
+serving every operation of the probe, so a consumer written in the language calls C across the wire as it would call its
+own language's exporter. `weivel-benchmark-cross-process serve-probe <endpoint>` reads the secret as the servers do,
+exports the probe alone at `endpoint` and serves one connection until it ends. `scalars` answers as `serve-engine` does;
+`reflect`, `tree` and `outline` answer what they were handed; `find` answers its key when its keys hold it and refuses
+otherwise; `open` opens a walk at position 0, refusing an empty label, and each `step` moves it on by the number of
+points handed and answers where it lands. An operation handed no sample, value, key, keys, label, cursor or node, or a
+key missing among its keys, refuses with a detail and a fix, its line printed without a name it was not handed; the
+contract gives `step` no refusal to fill, so its caller gets the status and stderr the reason. Missing points cross as
+none, and `find` reads no bytes, so neither is refused. Each call and each release prints one line on stdout as it
+happens, flushed at once: `called scalars`, `called reflect`, `called tree`, `called find <key>`, `called open <label>`,
+`called step <label>` and `called outline <root label>`, then `released reflection`, `released tree`, `released
+outline`, `released refusal` and `released cursor <label>`. Calls run on the engine's pool, so lines of calls made at
+once may come in either order. It times and judges nothing.
 `probe_peer_serves_every_operation_and_prints_each_call_and_release` runs it with its stdout piped into
 `test/probe_peer_test.c`, which calls each operation through a driver's stand-in and holds the lines to one for each
 call and release it made.
