@@ -1,6 +1,7 @@
 #include "benchmark_samples.h"
 #include "cross_process_platform.h"
 #include "engine_rows.h"
+#include "probe_peer.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -552,9 +553,12 @@ int main(int argument_count, char **arguments) {
     if (argument_count == 3 && strcmp(arguments[1], "serve-engine") == 0) {
         return run_server(arguments[2], engine_serve);
     }
+    if (argument_count == 3 && strcmp(arguments[1], "serve-probe") == 0) {
+        return run_server(arguments[2], probe_peer_serve);
+    }
     if (argument_count == 3 && strcmp(arguments[1], "call") == 0) {
         return run_call(arguments[2]);
     }
-    fprintf(stderr, "usage: weivel-benchmark-cross-process measure | gate <budget-file> | call <endpoint>\n");
+    fprintf(stderr, "usage: weivel-benchmark-cross-process measure | gate <budget-file> | call <endpoint> | serve-probe <endpoint>\n");
     return EXIT_UNUSABLE;
 }

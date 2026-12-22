@@ -14,6 +14,8 @@ The kit's own tests, in two kinds. The C tests (`*_test.c`, each an executable t
 - [languages_list_test.cmake](../../../test/languages_list_test.cmake) - pins `checks/languages.txt` to its exact lines
 - [match_test.c](../../../test/match_test.c) - every `then` assertion, its reasons, and the assertions that assert nothing
 - [names_list_test.cmake](../../../test/names_list_test.cmake) - pins `checks/names.txt` to its nine words
+- [probe_peer_test.c](../../../test/probe_peer_test.c) - the caller of the `serve-probe` peer: each operation of the probe called through a driver's stand-in, first with an input missing and last with names that would break a line, then the peer's lines read from stdin and held to one for each call and release made
+- [probe_peer_test.cmake](../../../test/probe_peer_test.cmake) - the cross-process program's `serve-probe` and the caller run at one endpoint at once, the peer's stdout piped into the caller
 - [runner_test.c](../../../test/runner_test.c) - judging and reporting: passed, failed, errored and awaiting, the exit code, and an empty run
 - [stub-host/](stub-host/) - the stub provider of `weivel.host` and `weivel.scope` a language's host program is run against
 - [stub_host_test.c](../../../test/stub_host_test.c) - `stub-host` driven through its definitions (the plan, the run file, the record, the scope), and its built library checked against each declaration it ships
