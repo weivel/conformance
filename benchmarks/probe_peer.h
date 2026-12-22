@@ -15,7 +15,10 @@
  */
 probe probe_peer_provider(void);
 
-/** Serves the peer's probe at `endpoint` until its one connection ends; 1 when it ended that way. */
+/**
+ * Serves the peer's probe at `endpoint` to one connection; 1 when its caller ended it, 0 when none came or it outlived
+ * the limit, each waited for through 120,000 pauses of 1 ms, at least 120 s.
+ */
 int probe_peer_serve(const char *endpoint, const uint8_t *secret);
 
 #endif
