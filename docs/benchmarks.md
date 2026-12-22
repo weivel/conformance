@@ -117,8 +117,10 @@ contract gives `step` no refusal to fill, so its caller gets the status and stde
 none, and `find` reads no bytes, so neither is refused. Each call and each release prints one line on stdout as it
 happens, flushed at once: `called scalars`, `called reflect`, `called tree`, `called find <key>`, `called open <label>`,
 `called step <label>` and `called outline <root label>`, then `released reflection`, `released tree`, `released
-outline`, `released refusal` and `released cursor <label>`. Calls run on the engine's pool, so lines of calls made at
-once may come in either order. It times and judges nothing.
+outline`, `released refusal` and `released cursor <label>`. A key or label is printed with each control character and
+each line or paragraph separator (U+2028, U+2029) as `\uXXXX`, four lower-case hex digits, and each backslash doubled,
+so no name ends its line or starts another. Calls run on the engine's pool, so lines of calls made at once may come in
+either order. It times and judges nothing.
 `probe_peer_serves_every_operation_and_prints_each_call_and_release` runs it with its stdout piped into
 `test/probe_peer_test.c`, which calls each operation through a driver's stand-in and holds the lines to one for each
 call and release it made.

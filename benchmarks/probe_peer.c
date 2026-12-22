@@ -9,9 +9,11 @@
 #include "weivel/wire_driver.h"
 
 #define SERVE_MILLISECONDS 120000u
+#define ESCAPED_CHARACTER_LENGTH 6
 
+/** `printed_label` is the label as its lines print it. */
 struct probe_cursor {
-    char *label;
+    char *printed_label;
     double position;
 };
 
@@ -22,6 +24,59 @@ static void heard(const char *what, const char *named) {
         printf("%s %s\n", what, named);
     }
     fflush(stdout);
+}
+
+/** The control character or line separator `text` starts with, its bytes counted in `length`, or 0 when none. */
+static unsigned line_breaking_character(const unsigned char *text, size_t *length) {
+    if (text[0] < 0x20 || text[0] == 0x7f) {
+        *length = 1;
+        return text[0];
+    }
+    if (text[0] == 0xc2 && text[1] >= 0x80 && text[1] <= 0x9f) {
+        *length = 2;
+        return text[1];
+    }
+    if (text[0] == 0xe2 && text[1] == 0x80 && (text[2] == 0xa8 || text[2] == 0xa9)) {
+        *length = 3;
+        return 0x2000u + (text[2] & 0x3fu);
+    }
+    return 0;
+}
+
+/** A copy of `text` that stays on one line, each control character as `\uXXXX` and each backslash doubled. */
+static char *printed(const char *text) {
+    const unsigned char *from = (const unsigned char *)text;
+    char *made = malloc(strlen(text) * ESCAPED_CHARACTER_LENGTH + 1);
+    char *to = made;
+    if (made == NULL) {
+        return NULL;
+    }
+    while (*from != '\0') {
+        size_t length = 1;
+        unsigned breaking = line_breaking_character(from, &length);
+        if (breaking != 0) {
+            to += snprintf(to, ESCAPED_CHARACTER_LENGTH + 1, "\\u%04x", breaking);
+        } else {
+            if (*from == '\\') {
+                *to++ = '\\';
+            }
+            *to++ = (char)*from;
+        }
+        from += length;
+    }
+    *to = '\0';
+    return made;
+}
+
+/** Prints the call's line with the name it was handed, or none when it is missing; 0 when memory ran out. */
+static int heard_name(const char *what, const char *name) {
+    char *line_name = name == NULL ? NULL : printed(name);
+    if (name != NULL && line_name == NULL) {
+        return 0;
+    }
+    heard(what, line_name);
+    free(line_name);
+    return 1;
 }
 
 static weivel_status refused(weivel_standard_service_refusal *refusal, const char *detail, const char *fix) {
@@ -84,7 +139,9 @@ static weivel_status find(void *context, const char *key, const char *const *key
     (void)context;
     (void)bytes;
     (void)length;
-    heard("called find", key);
+    if (!heard_name("called find", key)) {
+        return WEIVEL_STATUS_OUT_OF_MEMORY;
+    }
     if (key == NULL) {
         return refused(refusal, "find was handed no key", "hand the key to find");
     }
@@ -103,26 +160,19 @@ static weivel_status find(void *context, const char *key, const char *const *key
     return refused(refusal, "the key is not among the keys", "hand a key the keys hold");
 }
 
-static char *copied(const char *text) {
-    size_t length = strlen(text);
-    char *copy = malloc(length + 1);
-    if (copy != NULL) {
-        memcpy(copy, text, length + 1);
-    }
-    return copy;
-}
-
 /** Opens a walk at position 0, refusing a missing or an empty label. */
 static weivel_status open_walk(void *context, const char *label, probe_cursor **cursor,
                                weivel_standard_service_refusal *refusal) {
     probe_cursor *made;
     (void)context;
-    heard("called open", label);
+    if (!heard_name("called open", label)) {
+        return WEIVEL_STATUS_OUT_OF_MEMORY;
+    }
     if (label == NULL || label[0] == '\0') {
         return refused(refusal, "a walk needs a label", "hand a label that is not empty");
     }
     made = malloc(sizeof *made);
-    if (made == NULL || (made->label = copied(label)) == NULL) {
+    if (made == NULL || (made->printed_label = printed(label)) == NULL) {
         free(made);
         return WEIVEL_STATUS_OUT_OF_MEMORY;
     }
@@ -139,7 +189,7 @@ static weivel_status step(void *context, probe_cursor *cursor, const probe_point
                           double *position) {
     (void)context;
     (void)points;
-    heard("called step", cursor == NULL ? NULL : cursor->label);
+    heard("called step", cursor == NULL ? NULL : cursor->printed_label);
     if (cursor == NULL) {
         fprintf(stderr, "step was handed no cursor; hand the cursor open answered\n");
         return WEIVEL_STATUS_REFUSED;
@@ -152,7 +202,9 @@ static weivel_status step(void *context, probe_cursor *cursor, const probe_point
 static weivel_status outline(void *context, const probe_node *node, probe_outline *copy,
                              weivel_standard_service_refusal *refusal) {
     (void)context;
-    heard("called outline", node == NULL ? NULL : node->label);
+    if (!heard_name("called outline", node == NULL ? NULL : node->label)) {
+        return WEIVEL_STATUS_OUT_OF_MEMORY;
+    }
     if (node == NULL) {
         return refused(refusal, "outline was handed no node", "hand the node outline answers");
     }
@@ -181,8 +233,8 @@ static void release_outline(void *context, probe_outline *copy) {
 static void release_cursor(void *context, probe_cursor *cursor) {
     (void)context;
     if (cursor != NULL) {
-        heard("released cursor", cursor->label);
-        free(cursor->label);
+        heard("released cursor", cursor->printed_label);
+        free(cursor->printed_label);
         free(cursor);
     }
 }

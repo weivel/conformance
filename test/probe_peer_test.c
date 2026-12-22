@@ -20,7 +20,12 @@ static const char *const EXPECTED_LINES[] = {
     "called scalars",    "called reflect",     "released reflection", "called tree",
     "released tree",     "called find b",      "called find z",       "released refusal",
     "called open walk",  "called step walk",   "called step walk",    "released cursor walk",
-    "called outline root", "released outline"};
+    "called outline root", "released outline",
+    "called open ",      "released refusal",
+    "called open walk\\u000areleased cursor other", "called step walk\\u000areleased cursor other",
+    "released cursor walk\\u000areleased cursor other",
+    "called find \\u001b\\u007f\\u0085\\u2028\\u2029\\\\ \303\251", "released refusal",
+    "called outline root\\u000d\\u000acalled scalars", "released outline"};
 #define EXPECTED_LINE_COUNT (sizeof EXPECTED_LINES / sizeof EXPECTED_LINES[0])
 
 static int failed(const char *what) {
@@ -204,6 +209,36 @@ static int refuses_every_missing_input(const probe *peer) {
     return structs && texts && cursor;
 }
 
+static int refuses_an_empty_label(const probe *peer) {
+    probe_cursor *cursor = NULL;
+    weivel_standard_service_refusal refusal = WEIVEL_INIT(weivel_standard_service_refusal);
+    return refused_with(peer, peer->open(peer->context, "", &cursor, &refusal), &refusal, "a walk needs a label");
+}
+
+/** Every name a line carries, holding line breaks, other control characters, a backslash and a letter past ASCII. */
+static int calls_with_names_that_break_lines(const probe *peer) {
+    static const char *const KEYS[1] = {"a"};
+    static const char BREAKING_KEY[] = "\033\177\302\205\342\200\250\342\200\251\\ \303\251";
+    const char *found = NULL;
+    double position = 0;
+    probe_cursor *cursor = NULL;
+    probe_node root;
+    probe_outline copy = WEIVEL_INIT(probe_outline);
+    weivel_standard_service_refusal refusal = WEIVEL_INIT(weivel_standard_service_refusal);
+    int walked = peer->open(peer->context, "walk\nreleased cursor other", &cursor, NULL) == WEIVEL_STATUS_OK &&
+                 peer->step(peer->context, cursor, NULL, 0, &position) == WEIVEL_STATUS_OK;
+    int searched = refused_with(peer, peer->find(peer->context, BREAKING_KEY, KEYS, 1, NULL, 0, &found, &refusal),
+                                &refusal, "the key is not among the keys");
+    int outlined;
+    peer->release_cursor(peer->context, cursor);
+    memset(&root, 0, sizeof root);
+    root.label = "root\r\ncalled scalars";
+    outlined = peer->outline(peer->context, &root, &copy, NULL) == WEIVEL_STATUS_OK && copy.root.label != NULL &&
+               strcmp(copy.root.label, root.label) == 0;
+    peer->release_outline(peer->context, &copy);
+    return (walked && searched && outlined) || failed("a name holding control characters was not served as any other");
+}
+
 /** The missing inputs go first, so that every call after them shows the peer outlived them. */
 static int calls_every_operation(const probe *peer) {
     int missing = refuses_every_missing_input(peer);
@@ -213,7 +248,9 @@ static int calls_every_operation(const probe *peer) {
     int find = calls_find(peer);
     int walk = calls_a_walk(peer);
     int outline = calls_outline(peer);
-    return missing && scalars && reflect && tree && find && walk && outline;
+    int empty = refuses_an_empty_label(peer);
+    int breaking = calls_with_names_that_break_lines(peer);
+    return empty && breaking && missing && scalars && reflect && tree && find && walk && outline;
 }
 
 static int calls_the_peer(const char *endpoint, const uint8_t *secret) {
