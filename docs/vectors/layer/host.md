@@ -210,7 +210,7 @@ members in order, a number in the shortest form that reads back as the same doub
   refuses is not activated, its scope is released, and it is told as `refused` with a detail, and the plan goes on with
   the next plugin. An optional service offered at an earlier revision than the plugin was built with, `weivel.events`
   among them, is withheld from that plugin alone: a get finds it absent, a list leaves it out, a watch hears nothing of
-  it, and a want is settled at once with nothing; a service nobody offers is no reason to refuse it;
+  it, and a want of it ends with nothing; a service nobody offers is no reason to refuse it;
 - a plugin's provide of a capability that a loaded library publishes a contract for, under `contracts` in its
   declaration, is refused when the implementation does not offer every operation in the first shape of the contract's
   description but its releases, a release being an operation of the description that answers NOTHING and every other one answering a
