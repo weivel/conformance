@@ -208,14 +208,14 @@ members in order, a number in the shortest form that reads back as the same doub
   own services at the revision of their descriptions, and `weivel.events` at the revision of the standard's, whether
   the plugin declares events or not. It opens every scope of the plan, in the plan's order, before the first
   activation, and names to the core every other plugin that is activated or still to come, with what that one is
-  offered itself. So the order of the plan
-  decides nothing but for a plugin whose activation fails, and it calls the offers complete, so a needed service
-  nobody of the run brings refuses the plugin with the core's detail. A scope answering a described service whose
-  description states no revision is refused, since the plugin could not be judged by it. A plugin the core refuses is
-  not activated, its scope is released, and it is told as `refused` with a detail, and the plan goes on with the next
-  plugin. An optional service offered at an earlier revision than the plugin was built with, `weivel.events` among
-  them, is withheld from that plugin alone: a get finds it absent, a list leaves it out, a watch hears nothing of it,
-  and a want of it ends with nothing; a service nobody offers is no reason to refuse it;
+  offered itself. So the order of the plan decides nothing but for a plugin whose activation fails, and it calls the
+  offers complete, so a needed service nobody of the run brings refuses the plugin with the core's detail. A scope
+  answering a described service whose description states no revision is refused, since the plugin could not be judged
+  by it. A plugin the core refuses is not activated, its scope is released, and it is told as `refused` with a detail,
+  and the plan goes on with the next plugin. An optional service offered at an earlier revision than the plugin was
+  built with, `weivel.events` among them, is withheld from that plugin alone: a get finds it absent, a list leaves it
+  out, a watch hears nothing of it, and a want of it ends with nothing; a service nobody offers is no reason to refuse
+  it;
 - a plugin's provide of a capability that a loaded library publishes a contract for, under `contracts` in its
   declaration, is refused when the implementation does not offer every operation in the first shape of the contract's
   description but its releases, a release being an operation of the description that answers NOTHING and every other
