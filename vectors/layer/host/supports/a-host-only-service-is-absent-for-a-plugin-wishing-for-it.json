@@ -24,11 +24,11 @@
         "name": "alpha",
         "consumes": [
           "weivel.log",
-          "stub-host.private"
+          "stub-host.log"
         ],
         "activate": [
           {
-            "absent": "stub-host.private"
+            "absent": "stub-host.log"
           },
           {
             "log": "up"

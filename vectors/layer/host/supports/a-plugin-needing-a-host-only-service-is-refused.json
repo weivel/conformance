@@ -26,7 +26,7 @@
         "consumes": [
           "weivel.log",
           {
-            "id": "stub-host.private",
+            "id": "stub-host.log",
             "optional": false
           }
         ],
@@ -45,7 +45,7 @@
         "start",
         "open alpha scoped",
         "started 1",
-        "outcome alpha refused \"needs \\\"stub-host.private\\\", which is not offered\"",
+        "outcome alpha refused \"needs \\\"stub-host.log\\\", which is not offered\"",
         "tick 1 first",
         "stop"
       ]

@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "services": [
     {
-      "id": "stub-host.private",
+      "id": "stub-host.log",
       "revision": 1,
       "hostOnly": true,
       "description": "stub_host_log_description",

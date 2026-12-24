@@ -164,18 +164,17 @@ members in order, a number in the shortest form that reads back as the same doub
 - no plugin is offered `weivel.host` or `weivel.scope`, as `weivel/host.h` says: the program loads and binds a
   library serving either, and a plugin that consumes them finds both absent;
 - a library serving `weivel.scope` declares none of `weivel.config`, `weivel.secrets`, `weivel.paths` and
-  `weivel.log`, as `weivel/host.h` says; when a loaded library declares one of them and a plugin's scope answers it,
-  that scope cannot be offered, so the plugin is offered none of it and is not activated, its scope released, and it
-  is told as `refused` with a detail, and the plan goes on with the next plugin;
-- a plugin's further services are offered to it alone, each under its own id, once
-  `weivel_standard_description_check` passed its description, whose `answered_by` is never read, as
-  `weivel/scope.h` says, and each stays that plugin's own whatever scope is opened after it; a further service under a
-  NULL or empty id, one of the standard's seven ids, an id two of them share, an id a loaded library declares or the
-  manifest of another plugin of the plan provides, one with a NULL definition, one with no description, one whose
-  description the check refuses, or a NULL list beside a count above zero makes the scope unofferable, so the plugin is
-  offered none of it and is not activated, every offer already made withdrawn, its scope released, and it is told as
-  `refused` with a detail, and the plan goes on with the next plugin; a scope whose provider leaves the list empty
-  offers the four alone;
+  `weivel.log`, as `weivel/host.h` says; when a loaded library declares one of them for plugins and a plugin's scope
+  answers it, that scope cannot be offered, so the plugin is offered none of it and is not activated, its scope
+  released, and it is told as `refused` with a detail, and the plan goes on with the next plugin;
+- a plugin's further services are offered to it alone, each under its own id, once `weivel_standard_description_check`
+  passed its description, whose `answered_by` is never read, as `weivel/scope.h` says, and each stays that plugin's
+  own whatever scope is opened after it; a further service under a NULL or empty id, one of the standard's seven ids,
+  an id two of them share, an id a loaded library declares for plugins or the manifest of another plugin of the plan
+  provides, one with a NULL definition, one with no description, one whose description the check refuses, or a NULL
+  list beside a count above zero makes the scope unofferable, so the plugin is offered none of it and is not
+  activated, every offer already made withdrawn, its scope released, and it is told as `refused` with a detail, and
+  the plan goes on with the next plugin; a scope whose provider leaves the list empty offers the four alone;
 - the program runs one event bus (`weivel/event_bus.h` of the standard), its queues holding the plan's
   `event_queue_capacity`. A plugin whose manifest declares any event is offered its own `weivel.events`, made for it
   before its activation and after its scope was offered, and a plugin declaring none is offered none; a scope that
@@ -334,7 +333,7 @@ ran as a child, or ask the program it runs in process through that interface.
   kit's `test/stub-host/`, so the plan loads `stub-host` a second time under another declaration. The kit ships five:
   `library-declares-log.json`, which declares `weivel.log` as `stub_host_log_definition`, a log that keeps no entry;
   `library-declares-events.json`, which declares that log under `weivel.events`, an id a program withholds;
-  `library-declares-a-host-only-service.json`, which declares that log under `stub-host.private` as `hostOnly`; and
+  `library-declares-a-host-only-service.json`, which declares that log under `stub-host.log` as `hostOnly`; and
   `library-declares-a-contract.json`, which declares that log under `stub-host.log`, an id no plugin consumes, and
   publishes a contract under the capability `stub-host.tally`, described by `stub_host_tally_description`. That
   description is `stub_host_tally` of `test/stub-host/stub_host_tally.h`, written by `weivel-describe`, which
@@ -591,8 +590,11 @@ one, always activates. 4294967295 stands for a revision nobody has reached.
   the first still brings its service;
 - `host/supports/a-plugin-needing-a-host-only-service-is-refused` and
   `host/supports/a-host-only-service-is-absent-for-a-plugin-wishing-for-it`: the plan loads `stub-host` under
-  `library-declares-a-host-only-service.json`, and `stub-host.private` is there for neither plugin: the one that needs
+  `library-declares-a-host-only-service.json`, and `stub-host.log` is there for neither plugin: the one that needs
   it is refused as if nobody offered it, the one that wishes for it activates and finds none;
+- `host/supports/a-host-only-service-loads-after-a-library-serving-plugins-its-id` and
+  `host/supports/a-host-only-service-loads-before-a-library-serving-plugins-its-id`: another library declares the same
+  id for plugins, so both load in either order and `alpha`, which needs it, activates;
 - `host/supports/an-optional-service-nobody-offers-is-absent`: `alpha` consumes `kit.absent` as an option, which nobody
   offers, and activates;
 - `host/supports/a-plugin-needing-a-later-revision-of-its-events-is-refused` and
