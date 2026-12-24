@@ -5,12 +5,12 @@
   "given": {
     "schema": "plugin.schema.json",
     "manifest": {
-      "importName": "config-ledger",
+      "importName": "example-plugin",
+      "language": "c",
+      "entry": "../x.js",
       "contracts": {
         "weivel.c": 2
-      },
-      "language": "c",
-      "entry": "../x.js"
+      }
     }
   },
   "then": {

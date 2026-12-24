@@ -5,14 +5,14 @@
   "given": {
     "schema": "plugin.schema.json",
     "manifest": {
-      "importName": "config-ledger",
-      "contracts": "one",
+      "importName": "example-plugin",
       "language": "c",
       "capabilities": {
         "provides": [
           "provider"
         ]
-      }
+      },
+      "contracts": "one"
     }
   },
   "then": {

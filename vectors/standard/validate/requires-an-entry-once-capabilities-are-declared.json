@@ -5,16 +5,16 @@
   "given": {
     "schema": "plugin.schema.json",
     "manifest": {
-      "importName": "config-ledger",
-      "contracts": {
-        "weivel.c": 2,
-        "provider": 1
-      },
+      "importName": "example-plugin",
       "language": "c",
       "capabilities": {
         "provides": [
           "provider"
         ]
+      },
+      "contracts": {
+        "weivel.c": 2,
+        "provider": 1
       }
     }
   },

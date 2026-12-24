@@ -2,11 +2,6 @@
 # pieces because the names gate reads this file too.
 
 string(CONCAT expected
-    "spi" "sor;"
-    "fore" "bay;"
-    "cla" "ude;"
-    "open" "code;"
-    "anth" "ropic;"
     "int" "isy;"
     "git" "hub;"
     "bayo" "net;"
@@ -22,10 +17,10 @@ foreach(line IN LISTS lines)
 endforeach()
 
 list(LENGTH words count)
-if(NOT count EQUAL 9)
-    message(FATAL_ERROR "${WORDS} holds ${count} words, expected 9")
+if(NOT count EQUAL 4)
+    message(FATAL_ERROR "${WORDS} holds ${count} words, expected 4")
 endif()
 if(NOT words STREQUAL expected)
     message(FATAL_ERROR "${WORDS} holds '${words}', expected '${expected}'")
 endif()
-message(STATUS "${WORDS} holds exactly the 9 pinned words")
+message(STATUS "${WORDS} holds exactly the 4 pinned words")

@@ -5,12 +5,7 @@
   "given": {
     "schema": "plugin.schema.json",
     "manifest": {
-      "importName": "config-ledger",
-      "contracts": {
-        "weivel.c": 2,
-        "provider": 1,
-        "consumer": 1
-      },
+      "importName": "example-plugin",
       "language": "c",
       "entry": "dist/index.js",
       "capabilities": {
@@ -20,6 +15,11 @@
           "provider",
           "consumer"
         ]
+      },
+      "contracts": {
+        "weivel.c": 2,
+        "provider": 1,
+        "consumer": 1
       }
     }
   },

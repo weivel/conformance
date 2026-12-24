@@ -5,10 +5,7 @@
   "given": {
     "schema": "plugin.schema.json",
     "manifest": {
-      "importName": "config-ledger",
-      "contracts": {
-        "weivel.c": 2
-      },
+      "importName": "example-plugin",
       "language": "c",
       "events": {
         "publishes": [
@@ -18,6 +15,9 @@
         "subscribes": [
           "clock tick"
         ]
+      },
+      "contracts": {
+        "weivel.c": 2
       }
     }
   },

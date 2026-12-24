@@ -4,15 +4,15 @@
   "covers": "invariant-4",
   "given": {
     "manifest": {
-      "id": "config-ledger",
-      "contracts": {
-        "weivel.c": 2
-      },
+      "id": "example-plugin",
       "vendorExtra": {
         "nested": [
           1,
           2
         ]
+      },
+      "contracts": {
+        "weivel.c": 2
       }
     }
   },

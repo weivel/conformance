@@ -5,10 +5,7 @@
   "given": {
     "schema": "plugin.schema.json",
     "manifest": {
-      "importName": "config-ledger",
-      "contracts": {
-        "weivel.c": 2
-      },
+      "importName": "example-plugin",
       "language": "c",
       "events": {
         "publishes": [
@@ -19,6 +16,9 @@
           "ledger.saved",
           "weivel-tools.ready"
         ]
+      },
+      "contracts": {
+        "weivel.c": 2
       }
     }
   },
