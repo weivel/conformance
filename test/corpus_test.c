@@ -20,7 +20,7 @@ static const pinned_count PINNED[] = {
     {"layer/consume", 2},
     {"layer/want", 4},      {"layer/lifecycle", 6},    {"layer/library", 14},
     {"layer/description", 8}, {"layer/description/binding", 24},
-    {"layer/host", 51},     {"layer/host/contract", 7}, {"layer/host/supports", 20}, {"layer/host/events", 16},
+    {"layer/host", 52},     {"layer/host/contract", 7}, {"layer/host/supports", 20}, {"layer/host/events", 16},
     {"layer/host/wire", 7},
 };
 

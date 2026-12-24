@@ -170,8 +170,8 @@ members in order, a number in the shortest form that reads back as the same doub
 - a plugin's further services are offered to it alone, each under its own id, once
   `weivel_standard_description_check` passed its description, whose `answered_by` is never read, as
   `weivel/scope.h` says, and each stays that plugin's own whatever scope is opened after it; a further service under a
-  NULL or empty id, one of the standard's seven ids, an id two of them share, an id a loaded library declares or another
-  plugin has registered when the scope opens, one with a NULL definition, one with no description, one whose
+  NULL or empty id, one of the standard's seven ids, an id two of them share, an id a loaded library declares or the
+  manifest of another plugin of the plan provides, one with a NULL definition, one with no description, one whose
   description the check refuses, or a NULL list beside a count above zero makes the scope unofferable, so the plugin is
   offered none of it and is not activated, every offer already made withdrawn, its scope released, and it is told as
   `refused` with a detail, and the plan goes on with the next plugin; a scope whose provider leaves the list empty
@@ -208,7 +208,8 @@ members in order, a number in the shortest form that reads back as the same doub
   own services at the revision of their descriptions, and `weivel.events` at the revision of the standard's, whether
   the plugin declares events or not. It opens every scope of the plan, in the plan's order, before the first
   activation, and names to the core every other plugin that is activated or still to come, with what that one is
-  offered itself. So the order of the plan decides nothing, and it calls the offers complete, so a needed service
+  offered itself. So the order of the plan
+  decides nothing but for a plugin whose activation fails, and it calls the offers complete, so a needed service
   nobody of the run brings refuses the plugin with the core's detail. A scope answering a described service whose
   description states no revision is refused, since the plugin could not be judged by it. A plugin the core refuses is
   not activated, its scope is released, and it is told as `refused` with a detail, and the plan goes on with the next
@@ -471,6 +472,10 @@ seconds of its stop request or, without one, of starting, fails the vector. The 
   `emptyId` and a `nullDefinition` service, each with the same outcome;
 - `host/a-null-scope-service-list-beside-a-count-refuses-its-plugin`: `alpha`'s scope answers its list as NULL beside
   a count of one, with the same outcome;
+- `host/a-plugin-providing-a-foreign-id-is-refused-and-costs-no-other-its-scope`: `gamma`'s manifest provides
+  `kit.echo`, outside its own namespace, which the scopes of `alpha` and `beta` answer. The program loads each
+  manifest with a list of no well-known ids, so rule V2 refuses `gamma`, it gets no scope and counts nowhere, and the
+  other two activate;
 - `host/a-scope-service-under-an-id-a-later-plugin-provides-refuses-its-plugin`: as the next, with `alpha` before
   `gamma`, whose manifest alone says what it provides;
 - `host/a-scope-service-under-an-id-another-plugin-provides-refuses-its-plugin`: `gamma`, activated first, provides
