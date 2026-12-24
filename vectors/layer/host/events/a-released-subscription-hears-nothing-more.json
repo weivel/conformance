@@ -67,8 +67,8 @@
       "equals": [
         "start",
         "open alpha scoped",
-        "log alpha info \"refused release alpha beta.said\"",
         "open beta scoped",
+        "log alpha info \"refused release alpha beta.said\"",
         "log beta info \"up\"",
         "started 2",
         "outcome alpha activated no-detail",

@@ -17,6 +17,34 @@ static int host_options(arena *owner, const weivel_json_value *host, weivel_core
     return facts_strings(owner, weivel_json_object_get(host, "applications"), &options->applications);
 }
 
+/** Reads the run's `others`, each `{ facts, offers?, active? }`, into `offers`. */
+static int host_others(arena *owner, const weivel_json_value *host, weivel_offers *offers) {
+    const weivel_json_value *others = weivel_json_object_get(host, "others");
+    size_t count = weivel_json_array_length(others);
+    weivel_other *read = count == 0 ? NULL : arena_take(owner, count, sizeof *read);
+    size_t at;
+    if (count > 0 && read == NULL) {
+        return 0;
+    }
+    for (at = 0; at < count; at++) {
+        const weivel_json_value *other = weivel_json_array_at(others, at);
+        const weivel_json_value *active = weivel_json_object_get(other, "active");
+        weivel_manifest *manifest = arena_take(owner, 1, sizeof *manifest);
+        int is_active = 0;
+        read[at].size = (uint32_t)sizeof *read;
+        if (manifest == NULL || (active != NULL && !weivel_json_as_bool(active, &is_active)) ||
+            !facts_manifest(owner, weivel_json_object_get(other, "facts"), manifest) ||
+            !facts_contracts(owner, weivel_json_object_get(other, "offers"), &read[at].contracts)) {
+            return 0;
+        }
+        read[at].manifest = manifest;
+        read[at].active = (uint32_t)is_active;
+    }
+    offers->others.items = read;
+    offers->others.count = (uint32_t)count;
+    return 1;
+}
+
 /** The offers `host` names, into `offers`; 1 with `*given` 0 when it names none, so no contract is compared. */
 static int host_offers(arena *owner, const weivel_json_value *host, weivel_offers *offers, int *given) {
     const weivel_json_value *offered = weivel_json_object_get(host, "offers");
@@ -27,7 +55,7 @@ static int host_offers(arena *owner, const weivel_json_value *host, weivel_offer
         return 0;
     }
     offers->complete = (uint32_t)is_complete;
-    return facts_contracts(owner, offered, &offers->contracts);
+    return facts_contracts(owner, offered, &offers->contracts) && host_others(owner, host, offers);
 }
 
 static void write_shortfalls(answer_writer *answer, const weivel_support *support) {

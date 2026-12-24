@@ -1,0 +1,89 @@
+{
+  "id": "host/supports/a-plugin-listed-twice-still-provides-what-another-needs",
+  "op": "host",
+  "covers": "host",
+  "given": {
+    "stubHost": {
+      "mode": "serve",
+      "plugins": [
+        {
+          "name": "beta-first",
+          "directory": "beta-first",
+          "manifest": "beta.json",
+          "scope": true
+        },
+        {
+          "name": "beta",
+          "directory": "beta",
+          "manifest": "beta.json",
+          "scope": true
+        },
+        {
+          "name": "alpha",
+          "directory": "alpha",
+          "manifest": "alpha/manifest.json",
+          "scope": true
+        }
+      ]
+    },
+    "plugins": [
+      {
+        "name": "beta-first",
+        "activate": [
+          {
+            "log": "up"
+          }
+        ]
+      },
+      {
+        "name": "beta",
+        "activate": [
+          {
+            "log": "up"
+          }
+        ],
+        "provides": {
+          "beta:clock": {
+            "read": {
+              "answer": "noon"
+            }
+          }
+        }
+      },
+      {
+        "name": "alpha",
+        "consumes": [
+          "weivel.log",
+          {
+            "id": "beta:clock",
+            "optional": false
+          }
+        ],
+        "activate": [
+          {
+            "log": "up"
+          }
+        ]
+      }
+    ],
+    "stopAfter": "tick 1 first"
+  },
+  "then": {
+    "record": {
+      "equals": [
+        "start",
+        "open beta-first scoped",
+        "open alpha scoped",
+        "log beta-first info \"up\"",
+        "log alpha info \"up\"",
+        "started 3",
+        "outcome beta-first activated no-detail",
+        "outcome beta-first refused detail",
+        "outcome alpha activated no-detail",
+        "tick 1 first",
+        "stop"
+      ]
+    },
+    "exit": 0
+  }
+}

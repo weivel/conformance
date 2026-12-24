@@ -12,10 +12,11 @@ and never the wording.
 
 ## `supports`
 
-Given `{ host: { applications, offers?, complete? }, facts }`, the manifest facts as the core holds them, its
+Given `{ host: { applications, offers?, complete?, others? }, facts }`, the manifest facts as the core holds them, its
 `contracts` an object of each contract's id and the revision the plugin was built with. `offers` is the same shape, each
-contract with the revision offered, and `complete` says that it is everything the plugin could be given; without
-`offers` the core is asked to compare no contract.
+contract with the revision offered, and `complete` says that it is everything the plugin could be given; `others`
+lists the run's other plugins, each `{ facts, offers?, active? }` with what it is offered itself and whether it runs
+already; without `offers` the core is asked to compare no contract.
 Answers `{ supported, refusal, axis: "application" | "contract" | null, shortfalls: [{ id, builtWith, offered }] }`.
 `axis` names which check refused first, because a refusal that cites a contract when the plugin was built for another
 application sends the author to the wrong line. `shortfalls` lists what a supported plugin does without: the optional

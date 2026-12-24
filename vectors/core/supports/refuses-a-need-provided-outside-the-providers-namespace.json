@@ -1,0 +1,60 @@
+{
+  "id": "supports/refuses-a-need-provided-outside-the-providers-namespace",
+  "op": "supports",
+  "covers": "12.1",
+  "given": {
+    "host": {
+      "offers": {
+        "kit.language": 1
+      },
+      "complete": true,
+      "others": [
+        {
+          "facts": {
+            "id": "gamma",
+            "contracts": {
+              "kit.language": 1,
+              "beta:feed": 1
+            },
+            "services": {
+              "provides": [
+                {
+                  "id": "beta:feed"
+                }
+              ],
+              "consumes": []
+            }
+          },
+          "offers": {
+            "kit.language": 1
+          }
+        }
+      ]
+    },
+    "facts": {
+      "id": "alpha",
+      "contracts": {
+        "kit.language": 1,
+        "beta:feed": 1
+      },
+      "services": {
+        "provides": [],
+        "consumes": [
+          {
+            "id": "beta:feed",
+            "optional": false
+          }
+        ]
+      }
+    }
+  },
+  "then": {
+    "supported": false,
+    "axis": "contract",
+    "refusal": {
+      "code": "incompatible",
+      "subject": "alpha",
+      "hasFix": true
+    }
+  }
+}

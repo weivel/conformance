@@ -1,0 +1,80 @@
+{
+  "id": "host/supports/a-plugin-before-a-provider-that-lacks-its-own-need-is-refused",
+  "op": "host",
+  "covers": "host",
+  "given": {
+    "stubHost": {
+      "mode": "serve",
+      "plugins": [
+        {
+          "name": "alpha",
+          "directory": "alpha",
+          "manifest": "alpha/manifest.json",
+          "scope": true
+        },
+        {
+          "name": "beta",
+          "directory": "beta",
+          "manifest": "beta/manifest.json",
+          "scope": true
+        }
+      ],
+      "recordsDetails": true
+    },
+    "plugins": [
+      {
+        "name": "alpha",
+        "consumes": [
+          "weivel.log",
+          {
+            "id": "beta:clock",
+            "optional": false
+          }
+        ],
+        "activate": [
+          {
+            "throw": "activated without what it needs"
+          }
+        ]
+      },
+      {
+        "name": "beta",
+        "consumes": [
+          "weivel.log",
+          {
+            "id": "gamma:source",
+            "optional": false
+          }
+        ],
+        "provides": {
+          "beta:clock": {
+            "read": {
+              "answer": "noon"
+            }
+          }
+        },
+        "activate": [
+          {
+            "throw": "activated without what it needs"
+          }
+        ]
+      }
+    ],
+    "stopAfter": "tick 1 first"
+  },
+  "then": {
+    "record": {
+      "equals": [
+        "start",
+        "open alpha scoped",
+        "open beta scoped",
+        "started 2",
+        "outcome alpha refused \"needs \\\"beta:clock\\\", which is not offered\"",
+        "outcome beta refused \"needs \\\"gamma:source\\\", which is not offered\"",
+        "tick 1 first",
+        "stop"
+      ]
+    },
+    "exit": 0
+  }
+}
