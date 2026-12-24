@@ -7,7 +7,8 @@
       "offers": {
         "kit.language": 1,
         "store.2": 1
-      }
+      },
+      "complete": true
     },
     "facts": {
       "id": "thing",

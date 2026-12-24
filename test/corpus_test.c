@@ -12,7 +12,7 @@ typedef struct {
 } pinned_count;
 
 static const pinned_count PINNED[] = {
-    {"core/supports", 17},   {"core/boot", 3},          {"core/order", 6},
+    {"core/supports", 18},   {"core/boot", 3},          {"core/order", 6},
     {"core/resolve", 6},    {"core/revoke", 2},        {"core/scope", 2},
     {"core/want", 3},       {"core/reach", 16},        {"core/unbound", 3},
     {"core/carry", 1},      {"core/consume", 16},      {"standard/identity", 19},

@@ -545,15 +545,15 @@ one's is `activated`.
 
 ## The `host/supports/` vectors
 
-These hold that a program asks about every plugin before it activates it. `beta`, which follows `alpha` in each, always
-activates. 4294967295 stands for a revision nobody has reached.
+These hold that a program asks about every plugin before it activates it. `beta`, which follows `alpha` where there is one,
+always activates. 4294967295 stands for a revision nobody has reached.
 
 - `host/supports/a-plugin-built-with-a-later-revision-of-its-language-is-refused`: `alpha` was built with a later
   `weivel.<language>` than the program implements, so it is told as `refused` and never logs;
 - `host/supports/a-plugin-built-with-a-contract-nobody-offers-is-refused`: `alpha` names another language's contract and
   not the program's, which nobody offers;
 - `host/supports/a-plugin-needing-a-later-revision-of-a-scope-service-is-refused`: `alpha` needs a later `weivel.config`
-  than its scope answers;
+  than its scope answers, and the scope is released before `beta`'s opens;
 - `host/supports/a-plugin-needing-a-later-revision-of-its-further-service-is-refused`: the same for an `echo` its scope
   answers under `alpha.echo`, whose revision its description alone states;
 - `host/supports/a-plugin-built-with-the-revisions-offered-activates`: every contract `alpha` names is offered at its
@@ -561,7 +561,15 @@ activates. 4294967295 stands for a revision nobody has reached.
 - `host/supports/an-optional-service-at-an-earlier-revision-is-absent`: `alpha` consumes `weivel.config` as an option and
   was built with a later revision, so it activates and its get answers nothing;
 - `host/supports/an-optional-service-nobody-offers-is-absent`: `alpha` consumes `kit.absent` as an option, which nobody
-  offers, and activates.
+  offers, and activates;
+- `host/supports/a-plugin-needing-a-later-revision-of-its-events-is-refused` and
+  `host/supports/a-plugin-wishing-for-a-later-revision-of-its-events-runs-without-them`: the same for `weivel.events`,
+  which `alpha` declares events for in both;
+- `host/supports/a-plugin-needing-a-later-revision-of-a-librarys-service-is-refused` and
+  `host/supports/a-plugin-wishing-for-a-later-revision-of-a-librarys-service-runs-without-it`: the same for the
+  `weivel.log` a loaded library serves `alpha`, whose own scope is empty;
+- `host/supports/a-scope-service-stating-no-revision-refuses-the-plugin`: `alpha`'s scope answers an `unrevised`
+  service, so nothing could be judged by it.
 
 ## Calls between programs
 
