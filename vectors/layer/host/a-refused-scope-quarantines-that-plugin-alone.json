@@ -59,9 +59,9 @@
       "equals": [
         "start",
         "open alpha scoped",
-        "log alpha info \"up\"",
         "open beta refused",
         "open gamma scoped",
+        "log alpha info \"up\"",
         "log gamma info \"up\"",
         "started 3",
         "outcome alpha activated no-detail",

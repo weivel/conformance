@@ -6,12 +6,15 @@
     "schema": "plugin.schema.json",
     "manifest": {
       "importName": "example-plugin",
-      "api": 2,
       "language": "c",
       "capabilities": {
         "provides": [
           "provider"
         ]
+      },
+      "contracts": {
+        "weivel.c": 2,
+        "provider": 1
       }
     }
   },

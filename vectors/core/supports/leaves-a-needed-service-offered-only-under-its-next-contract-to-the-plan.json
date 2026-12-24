@@ -1,0 +1,36 @@
+{
+  "id": "supports/leaves-a-needed-service-offered-only-under-its-next-contract-to-the-plan",
+  "op": "supports",
+  "covers": "12.1",
+  "given": {
+    "host": {
+      "offers": {
+        "kit.language": 1,
+        "store.2": 1
+      }
+    },
+    "facts": {
+      "id": "thing",
+      "contracts": {
+        "kit.language": 1,
+        "store": 3
+      },
+      "services": {
+        "provides": [],
+        "consumes": [
+          {
+            "id": "store",
+            "optional": false
+          }
+        ]
+      }
+    }
+  },
+  "then": {
+    "supported": true,
+    "refusal": null,
+    "shortfalls": {
+      "equals": []
+    }
+  }
+}

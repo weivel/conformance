@@ -4,9 +4,10 @@
   "services": [
     {
       "id": "stub-host.log",
+      "revision": 1,
       "description": "stub_host_log_description",
       "functions": [{ "name": "definition", "symbol": "stub_host_log_definition", "kind": "definition" }]
     }
   ],
-  "contracts": [{ "capability": "stub-host.tally", "description": "stub_host_tally_description" }]
+  "contracts": [{ "capability": "stub-host.tally", "revision": 2, "description": "stub_host_tally_description" }]
 }

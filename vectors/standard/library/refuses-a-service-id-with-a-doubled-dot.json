@@ -9,6 +9,7 @@
       "services": [
         {
           "id": "weivel..host",
+          "revision": 1,
           "functions": [
             {
               "name": "definition",

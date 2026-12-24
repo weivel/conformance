@@ -6,7 +6,9 @@
     "schema": "plugin.schema.json",
     "manifest": {
       "importName": "nul.x",
-      "api": 2,
+      "contracts": {
+        "weivel.c": 2
+      },
       "language": "c"
     },
     "wellKnownServices": []

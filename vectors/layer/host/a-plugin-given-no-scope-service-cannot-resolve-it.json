@@ -59,8 +59,8 @@
       "equals": [
         "start",
         "open alpha scoped",
-        "log alpha info \"stub.echo answered alpha\"",
         "open beta scoped",
+        "log alpha info \"stub.echo answered alpha\"",
         "log beta info \"stub.echo absent\"",
         "started 2",
         "outcome alpha activated no-detail",

@@ -1,0 +1,72 @@
+{
+  "id": "host/supports/an-optional-service-nobody-offers-is-absent",
+  "op": "host",
+  "covers": "host",
+  "given": {
+    "stubHost": {
+      "mode": "serve",
+      "plugins": [
+        {
+          "name": "alpha",
+          "directory": "alpha",
+          "manifest": "alpha/manifest.json",
+          "scope": true
+        },
+        {
+          "name": "beta",
+          "directory": "beta",
+          "manifest": "beta/manifest.json",
+          "scope": true
+        }
+      ]
+    },
+    "plugins": [
+      {
+        "name": "alpha",
+        "contracts": {
+          "{language}": 1,
+          "weivel.log": 1,
+          "kit.absent": 2
+        },
+        "consumes": [
+          "weivel.log",
+          "kit.absent"
+        ],
+        "activate": [
+          {
+            "absent": "kit.absent"
+          },
+          {
+            "log": "up"
+          }
+        ]
+      },
+      {
+        "name": "beta",
+        "activate": [
+          {
+            "log": "up"
+          }
+        ]
+      }
+    ],
+    "stopAfter": "tick 1 first"
+  },
+  "then": {
+    "record": {
+      "equals": [
+        "start",
+        "open alpha scoped",
+        "open beta scoped",
+        "log alpha info \"up\"",
+        "log beta info \"up\"",
+        "started 2",
+        "outcome alpha activated no-detail",
+        "outcome beta activated no-detail",
+        "tick 1 first",
+        "stop"
+      ]
+    },
+    "exit": 0
+  }
+}

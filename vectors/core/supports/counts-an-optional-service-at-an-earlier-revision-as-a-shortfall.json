@@ -1,0 +1,42 @@
+{
+  "id": "supports/counts-an-optional-service-at-an-earlier-revision-as-a-shortfall",
+  "op": "supports",
+  "covers": "12.1",
+  "given": {
+    "host": {
+      "offers": {
+        "kit.language": 1,
+        "store": 1
+      }
+    },
+    "facts": {
+      "id": "thing",
+      "contracts": {
+        "kit.language": 1,
+        "store": 2
+      },
+      "services": {
+        "provides": [],
+        "consumes": [
+          {
+            "id": "store",
+            "optional": true
+          }
+        ]
+      }
+    }
+  },
+  "then": {
+    "supported": true,
+    "refusal": null,
+    "shortfalls": {
+      "equals": [
+        {
+          "id": "store",
+          "builtWith": 2,
+          "offered": 1
+        }
+      ]
+    }
+  }
+}

@@ -6,20 +6,20 @@
     "schema": "plugin.schema.json",
     "manifest": {
       "importName": "example-plugin",
-      "api": "one",
       "language": "c",
       "capabilities": {
         "provides": [
           "provider"
         ]
-      }
+      },
+      "contracts": "one"
     }
   },
   "then": {
     "valid": false,
     "paths": {
       "contains": [
-        "api",
+        "contracts",
         "entry"
       ]
     }

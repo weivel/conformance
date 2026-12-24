@@ -1,0 +1,76 @@
+{
+  "id": "host/supports/a-plugin-needing-a-service-of-a-refused-plugin-is-refused",
+  "op": "host",
+  "covers": "host",
+  "given": {
+    "stubHost": {
+      "mode": "serve",
+      "plugins": [
+        {
+          "name": "beta",
+          "directory": "beta",
+          "manifest": "beta/manifest.json",
+          "scope": true
+        },
+        {
+          "name": "alpha",
+          "directory": "alpha",
+          "manifest": "alpha/manifest.json",
+          "scope": true
+        }
+      ],
+      "recordsDetails": true
+    },
+    "plugins": [
+      {
+        "name": "beta",
+        "activate": [
+          {
+            "log": "up"
+          }
+        ],
+        "contracts": {
+          "kit.another-language": 1
+        },
+        "provides": {
+          "beta:clock": {
+            "read": {
+              "answer": "noon"
+            }
+          }
+        }
+      },
+      {
+        "name": "alpha",
+        "consumes": [
+          "weivel.log",
+          {
+            "id": "beta:clock",
+            "optional": false
+          }
+        ],
+        "activate": [
+          {
+            "throw": "alpha was activated without a service it needs"
+          }
+        ]
+      }
+    ],
+    "stopAfter": "tick 1 first"
+  },
+  "then": {
+    "record": {
+      "equals": [
+        "start",
+        "open beta scoped",
+        "open alpha scoped",
+        "started 2",
+        "outcome beta refused \"needs \\\"kit.another-language\\\", which is not offered\"",
+        "outcome alpha refused \"needs \\\"beta:clock\\\", which is not offered\"",
+        "tick 1 first",
+        "stop"
+      ]
+    },
+    "exit": 0
+  }
+}

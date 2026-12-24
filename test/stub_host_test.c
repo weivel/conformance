@@ -932,7 +932,8 @@ static void the_built_library_exports_what_its_declaration_names(void) {
     close_stub_host(module);
 }
 
-static const char *const TALLY_OPERATIONS[] = {"count", "run", "next", "release_run", "release_refusal"};
+static const char *const TALLY_OPERATIONS[] = {"count", "run", "next", "release_run",
+                                               "release_refusal", "last"};
 
 static void check_tally_description(const weivel_standard_description *description) {
     weivel_standard_refusal refusal = WEIVEL_INIT(weivel_standard_refusal);

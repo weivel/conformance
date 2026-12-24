@@ -1,0 +1,53 @@
+{
+  "id": "host/supports/a-plugin-wishing-for-a-later-revision-of-a-librarys-service-runs-without-it",
+  "op": "host",
+  "covers": "host",
+  "given": {
+    "stubHost": {
+      "mode": "serve",
+      "plugins": [
+        {
+          "name": "alpha",
+          "directory": "alpha",
+          "manifest": "alpha/manifest.json"
+        }
+      ],
+      "libraries": [
+        {
+          "stubHostDeclaration": "library-declares-log.json"
+        }
+      ]
+    },
+    "plugins": [
+      {
+        "name": "alpha",
+        "contracts": {
+          "{language}": 1,
+          "weivel.log": 4294967295
+        },
+        "consumes": [
+          "weivel.log"
+        ],
+        "activate": [
+          {
+            "absent": "weivel.log"
+          }
+        ]
+      }
+    ],
+    "stopAfter": "tick 1 first"
+  },
+  "then": {
+    "record": {
+      "equals": [
+        "start",
+        "open alpha empty",
+        "started 1",
+        "outcome alpha activated no-detail",
+        "tick 1 first",
+        "stop"
+      ]
+    },
+    "exit": 0
+  }
+}

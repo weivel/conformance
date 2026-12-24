@@ -1,0 +1,55 @@
+{
+  "id": "host/supports/a-plugin-needing-a-host-only-service-is-refused",
+  "op": "host",
+  "covers": "host",
+  "given": {
+    "stubHost": {
+      "mode": "serve",
+      "plugins": [
+        {
+          "name": "alpha",
+          "directory": "alpha",
+          "manifest": "alpha/manifest.json",
+          "scope": true
+        }
+      ],
+      "libraries": [
+        {
+          "stubHostDeclaration": "library-declares-a-host-only-service.json"
+        }
+      ],
+      "recordsDetails": true
+    },
+    "plugins": [
+      {
+        "name": "alpha",
+        "consumes": [
+          "weivel.log",
+          {
+            "id": "stub-host.log",
+            "optional": false
+          }
+        ],
+        "activate": [
+          {
+            "throw": "alpha was activated without what it needs"
+          }
+        ]
+      }
+    ],
+    "stopAfter": "tick 1 first"
+  },
+  "then": {
+    "record": {
+      "equals": [
+        "start",
+        "open alpha scoped",
+        "started 1",
+        "outcome alpha refused \"needs \\\"stub-host.log\\\", which is not offered\"",
+        "tick 1 first",
+        "stop"
+      ]
+    },
+    "exit": 0
+  }
+}

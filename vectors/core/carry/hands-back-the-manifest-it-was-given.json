@@ -5,12 +5,14 @@
   "given": {
     "manifest": {
       "id": "example-plugin",
-      "api": 2,
       "vendorExtra": {
         "nested": [
           1,
           2
         ]
+      },
+      "contracts": {
+        "weivel.c": 2
       }
     }
   },

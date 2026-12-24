@@ -9,6 +9,7 @@
       "contracts": [
         {
           "capability": "described.mirroring",
+          "revision": 1,
           "description": "described_mirror_description"
         }
       ]

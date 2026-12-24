@@ -1,0 +1,33 @@
+{
+  "id": "validate/refuses-a-contract-at-revision-0",
+  "op": "validate",
+  "covers": "12.6",
+  "given": {
+    "schema": "plugin.schema.json",
+    "manifest": {
+      "importName": "example-plugin",
+      "contracts": {
+        "weivel.c": 0,
+        "provider": 1
+      },
+      "language": "c",
+      "entry": "dist/index.js",
+      "capabilities": {
+        "provides": [
+          "provider"
+        ]
+      }
+    }
+  },
+  "then": {
+    "valid": false,
+    "paths": {
+      "equals": [
+        "contracts[\"weivel.c\"]"
+      ]
+    },
+    "refusal": {
+      "code": "invalid_value"
+    }
+  }
+}

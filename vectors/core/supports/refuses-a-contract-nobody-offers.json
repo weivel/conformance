@@ -1,0 +1,27 @@
+{
+  "id": "supports/refuses-a-contract-nobody-offers",
+  "op": "supports",
+  "covers": "12.1",
+  "given": {
+    "host": {
+      "offers": {
+        "kit.language": 1
+      }
+    },
+    "facts": {
+      "id": "thing",
+      "contracts": {
+        "kit.other-language": 1
+      }
+    }
+  },
+  "then": {
+    "supported": false,
+    "axis": "contract",
+    "refusal": {
+      "code": "incompatible",
+      "subject": "thing",
+      "hasFix": true
+    }
+  }
+}

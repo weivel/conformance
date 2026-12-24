@@ -10,6 +10,7 @@
       "services": [
         {
           "id": "echo",
+          "revision": 1,
           "functions": [
             {
               "name": "definition",
@@ -28,6 +29,7 @@
       "equals": [
         {
           "id": "echo",
+          "revision": 1,
           "functions": [
             {
               "name": "definition",

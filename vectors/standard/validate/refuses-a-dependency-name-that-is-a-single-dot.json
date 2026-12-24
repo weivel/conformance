@@ -6,7 +6,7 @@
     "schema": "plugin.schema.json",
     "manifest": {
       "importName": "a",
-      "api": 2,
+      "contracts": { "weivel.c": 2 },
       "language": "c",
       "dependencies": [
         { "importName": "runtime", "name": "vendor/." }

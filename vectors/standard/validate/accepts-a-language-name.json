@@ -6,7 +6,9 @@
     "schema": "plugin.schema.json",
     "manifest": {
       "importName": "a",
-      "api": 2,
+      "contracts": {
+        "weivel.typescript": 1
+      },
       "language": "typescript"
     }
   },

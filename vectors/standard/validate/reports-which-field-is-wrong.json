@@ -6,21 +6,21 @@
     "schema": "plugin.schema.json",
     "manifest": {
       "importName": "example-plugin",
-      "api": "one",
       "language": "c",
       "entry": "dist/index.js",
       "capabilities": {
         "provides": [
           "provider"
         ]
-      }
+      },
+      "contracts": "one"
     }
   },
   "then": {
     "valid": false,
     "paths": {
       "equals": [
-        "api"
+        "contracts"
       ]
     },
     "refusal": {

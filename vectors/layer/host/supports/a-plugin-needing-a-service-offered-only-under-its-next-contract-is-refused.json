@@ -1,0 +1,73 @@
+{
+  "id": "host/supports/a-plugin-needing-a-service-offered-only-under-its-next-contract-is-refused",
+  "op": "host",
+  "covers": "host",
+  "given": {
+    "stubHost": {
+      "mode": "serve",
+      "plugins": [
+        {
+          "name": "alpha",
+          "directory": "alpha",
+          "manifest": "alpha/manifest.json",
+          "scope": true,
+          "services": [
+            {
+              "id": "alpha.echo.2",
+              "kind": "echo"
+            }
+          ]
+        },
+        {
+          "name": "beta",
+          "directory": "beta",
+          "manifest": "beta/manifest.json",
+          "scope": true
+        }
+      ],
+      "recordsDetails": true
+    },
+    "plugins": [
+      {
+        "name": "alpha",
+        "consumes": [
+          "weivel.log",
+          {
+            "id": "alpha.echo",
+            "optional": false
+          }
+        ],
+        "activate": [
+          {
+            "throw": "alpha was activated without a service it needs"
+          }
+        ]
+      },
+      {
+        "name": "beta",
+        "activate": [
+          {
+            "log": "up"
+          }
+        ]
+      }
+    ],
+    "stopAfter": "tick 1 first"
+  },
+  "then": {
+    "record": {
+      "equals": [
+        "start",
+        "open alpha scoped",
+        "open beta scoped",
+        "log beta info \"up\"",
+        "started 2",
+        "outcome alpha refused \"was built for \\\"alpha.echo\\\", and only \\\"alpha.echo.2\\\" is offered\"",
+        "outcome beta activated no-detail",
+        "tick 1 first",
+        "stop"
+      ]
+    },
+    "exit": 0
+  }
+}

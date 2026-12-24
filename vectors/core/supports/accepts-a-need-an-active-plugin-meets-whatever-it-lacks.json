@@ -1,0 +1,62 @@
+{
+  "id": "supports/accepts-a-need-an-active-plugin-meets-whatever-it-lacks",
+  "op": "supports",
+  "covers": "12.1",
+  "given": {
+    "host": {
+      "offers": {
+        "kit.language": 1
+      },
+      "complete": true,
+      "others": [
+        {
+          "facts": {
+            "id": "beta",
+            "contracts": {
+              "kit.language": 1,
+              "beta:feed": 1,
+              "gamma:source": 1
+            },
+            "services": {
+              "provides": [
+                {
+                  "id": "beta:feed"
+                }
+              ],
+              "consumes": [
+                {
+                  "id": "gamma:source",
+                  "optional": false
+                }
+              ]
+            }
+          },
+          "offers": {
+            "kit.language": 1
+          },
+          "active": true
+        }
+      ]
+    },
+    "facts": {
+      "id": "alpha",
+      "contracts": {
+        "kit.language": 1,
+        "beta:feed": 1
+      },
+      "services": {
+        "provides": [],
+        "consumes": [
+          {
+            "id": "beta:feed",
+            "optional": false
+          }
+        ]
+      }
+    }
+  },
+  "then": {
+    "supported": true,
+    "refusal": null
+  }
+}

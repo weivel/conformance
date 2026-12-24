@@ -1,0 +1,21 @@
+{
+  "id": "supports/compares-no-contract-when-nothing-is-offered-to-compare",
+  "op": "supports",
+  "covers": "12.1",
+  "given": {
+    "host": {},
+    "facts": {
+      "id": "thing",
+      "contracts": {
+        "kit.language": 9
+      }
+    }
+  },
+  "then": {
+    "supported": true,
+    "refusal": null,
+    "shortfalls": {
+      "equals": []
+    }
+  }
+}

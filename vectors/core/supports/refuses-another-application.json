@@ -3,8 +3,31 @@
   "op": "supports",
   "covers": "12.1",
   "given": {
-    "host": { "applications": ["editor"], "api": 2 },
-    "facts": { "id": "studio-thing", "api": 1, "targets": ["studio"] }
+    "host": {
+      "applications": [
+        "editor"
+      ],
+      "offers": {
+        "kit.language": 1
+      }
+    },
+    "facts": {
+      "id": "studio-thing",
+      "contracts": {
+        "kit.language": 1
+      },
+      "targets": [
+        "studio"
+      ]
+    }
   },
-  "then": { "refusal": { "code": "incompatible", "subject": "studio-thing", "hasFix": true } }
+  "then": {
+    "supported": false,
+    "axis": "application",
+    "refusal": {
+      "code": "incompatible",
+      "subject": "studio-thing",
+      "hasFix": true
+    }
+  }
 }

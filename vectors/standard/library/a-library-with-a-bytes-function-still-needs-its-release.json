@@ -9,6 +9,7 @@
       "services": [
         {
           "id": "echo",
+          "revision": 1,
           "functions": [
             {
               "name": "definition",
@@ -19,6 +20,7 @@
         },
         {
           "id": "echo-bytes",
+          "revision": 1,
           "functions": [
             {
               "name": "echo",

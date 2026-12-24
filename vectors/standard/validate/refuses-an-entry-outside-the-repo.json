@@ -6,9 +6,11 @@
     "schema": "plugin.schema.json",
     "manifest": {
       "importName": "example-plugin",
-      "api": 2,
       "language": "c",
-      "entry": "../x.js"
+      "entry": "../x.js",
+      "contracts": {
+        "weivel.c": 2
+      }
     }
   },
   "then": {

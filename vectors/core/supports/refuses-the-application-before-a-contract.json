@@ -1,0 +1,33 @@
+{
+  "id": "supports/refuses-the-application-before-a-contract",
+  "op": "supports",
+  "covers": "12.1",
+  "given": {
+    "host": {
+      "applications": [
+        "editor"
+      ],
+      "offers": {
+        "kit.language": 1
+      }
+    },
+    "facts": {
+      "id": "studio-thing",
+      "contracts": {
+        "kit.language": 2
+      },
+      "targets": [
+        "studio"
+      ]
+    }
+  },
+  "then": {
+    "supported": false,
+    "axis": "application",
+    "refusal": {
+      "code": "incompatible",
+      "subject": "studio-thing",
+      "hasFix": true
+    }
+  }
+}

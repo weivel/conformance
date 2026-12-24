@@ -13,7 +13,7 @@
 #include "weivel/core.h"
 #include "weivel/description.h"
 
-/** A definition answering the name of the plugin it was made for. First shape ends at `plugin_name`. */
+/** A definition answering the name of the plugin it was made for. First shape ends at `plugin_name`. @revision 1 */
 typedef struct stub_host_echo {
     uint32_t size;
     void *context;

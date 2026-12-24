@@ -1,0 +1,71 @@
+{
+  "id": "library/reads-a-host-only-service",
+  "op": "library",
+  "covers": "12.6",
+  "given": {
+    "declaration": {
+      "importName": "echo",
+      "version": "0.2.0",
+      "services": [
+        {
+          "id": "echo",
+          "revision": 1,
+          "hostOnly": true,
+          "functions": [
+            {
+              "name": "definition",
+              "symbol": "echo_service_definition",
+              "kind": "definition"
+            }
+          ]
+        },
+        {
+          "id": "echo-twice",
+          "revision": 1,
+          "hostOnly": false,
+          "functions": [
+            {
+              "name": "definition",
+              "symbol": "echo_service_definition",
+              "kind": "definition"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "then": {
+    "read": true,
+    "release": {
+      "absent": true
+    },
+    "services": {
+      "equals": [
+        {
+          "id": "echo",
+          "revision": 1,
+          "hostOnly": true,
+          "functions": [
+            {
+              "name": "definition",
+              "symbol": "echo_service_definition",
+              "kind": "definition"
+            }
+          ]
+        },
+        {
+          "id": "echo-twice",
+          "revision": 1,
+          "functions": [
+            {
+              "name": "definition",
+              "symbol": "echo_service_definition",
+              "kind": "definition"
+            }
+          ]
+        }
+      ]
+    },
+    "refusal": null
+  }
+}

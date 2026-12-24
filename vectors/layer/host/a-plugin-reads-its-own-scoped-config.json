@@ -65,10 +65,10 @@
       "equals": [
         "start",
         "open alpha scoped",
+        "open beta scoped",
         "log alpha info \"greeting=hello\"",
         "set alpha \"seen\" true",
         "log alpha info \"seen=true\"",
-        "open beta scoped",
         "log beta info \"greeting=bonjour\"",
         "log beta info \"count=3\"",
         "log beta info \"seen=none\"",

@@ -6,7 +6,10 @@
     "schema": "plugin.schema.json",
     "manifest": {
       "importName": "a",
-      "api": 2,
+      "contracts": {
+        "weivel.c": 2,
+        "routing": 1
+      },
       "language": "c",
       "services": {
         "provides": [

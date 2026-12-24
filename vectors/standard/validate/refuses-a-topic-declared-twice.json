@@ -6,7 +6,6 @@
     "schema": "plugin.schema.json",
     "manifest": {
       "importName": "example-plugin",
-      "api": 2,
       "language": "c",
       "events": {
         "publishes": [
@@ -16,6 +15,9 @@
         "subscribes": [
           "ledger.saved"
         ]
+      },
+      "contracts": {
+        "weivel.c": 2
       }
     }
   },

@@ -7,7 +7,7 @@
  * `library-declares-a-contract.json`, under the capability `stub-host.tally`, so a `host/contract/` vector checks a
  * plugin's implementation of it against its description. A plugin providing the capability offers every operation
  * but the releases; `next` takes the run a `run` answered, so a stream's reading is an operation of the
- * implementation itself.
+ * implementation itself. `last` was added after the first shape, so an implementation without it is still one.
  */
 
 #include <stdint.h>
@@ -18,7 +18,7 @@
 /** A run of counts being read, the implementation's from the `run` that answered it until release_run. */
 typedef struct stub_host_tally_run stub_host_tally_run;
 
-/** The tally contract. First shape ends at `release_refusal`. */
+/** The tally contract, to which revision 2 added `last`. First shape ends at `release_refusal`. @revision 2 */
 typedef struct stub_host_tally {
     uint32_t size;
     void *context;
@@ -47,6 +47,12 @@ typedef struct stub_host_tally {
     weivel_status (*next)(void *context, stub_host_tally_run *run, uint64_t *value);
     void (*release_run)(void *context, stub_host_tally_run *run);
     void (*release_refusal)(void *context, weivel_standard_service_refusal *refusal);
+    /**
+     * The last count made, of any label.
+     *
+     * @param total answers the count. Required.
+     */
+    weivel_status (*last)(void *context, uint64_t *total);
 } stub_host_tally;
 
 /** The tally contract's description, written by weivel-describe. */

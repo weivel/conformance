@@ -4,11 +4,13 @@
   "services": [
     {
       "id": "weivel.host",
+      "revision": 1,
       "description": "stub_host_description",
       "functions": [{ "name": "definition", "symbol": "stub_host_definition", "kind": "definition" }]
     },
     {
       "id": "weivel.scope",
+      "revision": 1,
       "description": "stub_host_scopes_description",
       "functions": [{ "name": "definition", "symbol": "stub_host_scopes_definition", "kind": "definition" }]
     }

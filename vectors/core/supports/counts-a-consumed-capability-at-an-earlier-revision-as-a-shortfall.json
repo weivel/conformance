@@ -1,0 +1,39 @@
+{
+  "id": "supports/counts-a-consumed-capability-at-an-earlier-revision-as-a-shortfall",
+  "op": "supports",
+  "covers": "12.1",
+  "given": {
+    "host": {
+      "offers": {
+        "kit.language": 1,
+        "notes.reader": 1
+      }
+    },
+    "facts": {
+      "id": "thing",
+      "contracts": {
+        "kit.language": 1,
+        "notes.reader": 2
+      },
+      "capabilities": {
+        "provides": [],
+        "consumes": [
+          "notes.reader"
+        ]
+      }
+    }
+  },
+  "then": {
+    "supported": true,
+    "refusal": null,
+    "shortfalls": {
+      "equals": [
+        {
+          "id": "notes.reader",
+          "builtWith": 2,
+          "offered": 1
+        }
+      ]
+    }
+  }
+}

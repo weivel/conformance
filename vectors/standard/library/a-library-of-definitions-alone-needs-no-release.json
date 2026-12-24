@@ -9,6 +9,7 @@
       "services": [
         {
           "id": "echo",
+          "revision": 1,
           "functions": [
             {
               "name": "definition",
@@ -19,6 +20,7 @@
         },
         {
           "id": "echo-twice",
+          "revision": 1,
           "functions": [
             {
               "name": "definition",
@@ -39,6 +41,7 @@
       "equals": [
         {
           "id": "echo",
+          "revision": 1,
           "functions": [
             {
               "name": "definition",
@@ -49,6 +52,7 @@
         },
         {
           "id": "echo-twice",
+          "revision": 1,
           "functions": [
             {
               "name": "definition",

@@ -13,7 +13,7 @@
           "scope": true,
           "services": [
             {
-              "id": "beta:accounts",
+              "id": "kit.echo",
               "kind": "echo"
             },
             {
@@ -28,7 +28,8 @@
           "manifest": "beta/manifest.json",
           "scope": true
         }
-      ]
+      ],
+      "recordsReleases": true
     },
     "plugins": [
       {
@@ -62,12 +63,14 @@
       "equals": [
         "start",
         "open alpha scoped",
+        "release alpha",
         "open beta scoped",
         "log beta info \"up\"",
         "started 2",
         "outcome alpha refused detail",
         "outcome beta activated no-detail",
         "tick 1 first",
+        "release beta",
         "stop"
       ]
     },

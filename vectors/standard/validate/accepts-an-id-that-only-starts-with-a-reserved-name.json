@@ -6,7 +6,9 @@
     "schema": "plugin.schema.json",
     "manifest": {
       "importName": "console.foo",
-      "api": 2,
+      "contracts": {
+        "weivel.c": 2
+      },
       "language": "c"
     },
     "wellKnownServices": []

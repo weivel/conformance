@@ -204,7 +204,14 @@ static void record_outcome(const stub_run *run, const weivel_standard_host_outco
     stub_line_add(&line, plugin == NULL ? "unknown" : plugin->name);
     stub_line_add(&line, " ");
     stub_line_add(&line, state);
-    stub_line_add(&line, outcome->detail != NULL && outcome->detail[0] != '\0' ? " detail" : " no-detail");
+    if (outcome->detail == NULL || outcome->detail[0] == '\0') {
+        stub_line_add(&line, " no-detail");
+    } else if (run->records_details) {
+        stub_line_add(&line, " ");
+        stub_line_add_quoted(&line, outcome->detail, strlen(outcome->detail));
+    } else {
+        stub_line_add(&line, " detail");
+    }
     record_and_free(run, &line);
 }
 
