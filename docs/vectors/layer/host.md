@@ -65,7 +65,7 @@ is an object:
   config's starting values.
 - `services`, given only with `scope: true`, lists the further services the plugin's scope answers
   (`weivel/scope.h`), in order, each `{ "id": <non-empty text>, "kind": <kind> }`, the kind one of `echo`,
-  `undescribed`, `malformed`, `unconventional` and `nullDefinition`, or `{ "kind": "nullId" }` or `{ "kind": "emptyId" }`, which name no
+  `undescribed`, `malformed`, `unconventional`, `unrevised` and `nullDefinition`, or `{ "kind": "nullId" }` or `{ "kind": "emptyId" }`, which name no
   `id` and are answered under a NULL and an empty id. `nullServiceList: true`, with at least one service, answers the
   list as NULL beside its count. `scopeFirstShape: true` answers the plugin's scope leaving the list empty, as a
   provider writing nothing past `storage` does, so its program is offered the four alone.
@@ -96,6 +96,8 @@ is an object:
   UTF-8 text, which the program judges, not the stub. A plan whose `size` cannot hold them makes `start` refuse as for
   a service and method the plan cannot hold.
 
+- `recordsReleases: true` has the release of every scope recorded; absent, none is.
+
 A file that breaks this shape makes `start` refuse, its detail naming the member.
 
 **What the provider does.** `start` answers the plan: the libraries, then the plugins in the file's order, the mode, and
@@ -115,7 +117,8 @@ which names no answering function, since one echo is made per plugin; `undescrib
 `malformed` carries a copy of that description whose `definition` names a struct it does not hold, which
 `weivel_standard_description_check` refuses; `unconventional` carries a copy whose TEXT answer `name` sets an
 `element`, which the check refuses at `operations[0].parameters[1].element` while every struct, offset and kind stays
-the echo's, so a binding's own reading accepts it and only the check refuses it; `nullDefinition` carries the echo's description beside a NULL definition;
+the echo's, so a binding's own reading accepts it and only the check refuses it; `unrevised` carries a copy that
+states no revision; `nullDefinition` carries the echo's description beside a NULL definition;
 and `nullId` and `emptyId` are echoes under a NULL and an empty id. As every provider must, it writes the list only
 within the `size` the consumer handed in. Every call is recorded under
 one lock, so a call from another thread, as a blocking `tick` is, never splits a line. Its log writes its record line
@@ -131,6 +134,7 @@ members in order, a number in the shortest form that reads back as the same doub
 | `start` then ` "<argument>"` for each argument after the directory | `start` was called with a readable file |
 | `start again` | `start` was called a second time |
 | `open <plugin> scoped`, `open <plugin> empty` or `open <plugin> refused` | `open` answered the plugin's scope, an empty one, or refused it; `unknown` for a manifest the plan never named |
+| `release <plugin>` | the scope opened for the plugin was released, in a run whose file says `recordsReleases` |
 | `log <plugin> <level> "<message>"`, then ` <fields>` when fields were given | the plugin's log wrote an entry; the level is `trace`, `debug`, `info`, `warn` or `error` |
 | `set <plugin> "<key>" <value>` | the plugin's config stored a setting |
 | `started <count>` | `started` was called with that many outcomes |
@@ -200,10 +204,13 @@ members in order, a number in the shortest form that reads back as the same doub
 - once a plugin's scope is open, and before its activation, the program asks the core whether the plugin's `contracts`
   are met (`weivel_supports`), offering `weivel.<language>` at the revision of its own implementation, each service of
   the loaded libraries that it withholds from no plugin at the revision their declarations state, the plugin's scope's
-  own services at the revision of their descriptions, and the standard's own the plugin is given. A plugin the core
+  own services at the revision of their descriptions, and `weivel.events` at the revision of the standard's, whether
+  the plugin declares events or not. A scope answering a described service whose description states no revision is
+  refused, since the plugin could not be judged by it. A plugin the core
   refuses is not activated, its scope is released, and it is told as `refused` with a detail, and the plan goes on with
-  the next plugin. An optional service offered at an earlier revision than the plugin was built with is absent for that
-  plugin, as one nobody offers is; a service nobody offers is no reason to refuse it;
+  the next plugin. An optional service offered at an earlier revision than the plugin was built with, `weivel.events`
+  among them, is withheld from that plugin alone: a get finds it absent, a list leaves it out, a watch hears nothing of
+  it, and a want is settled at once with nothing; a service nobody offers is no reason to refuse it;
 - a plugin's provide of a capability that a loaded library publishes a contract for, under `contracts` in its
   declaration, is refused when the implementation does not offer every operation in the first shape of the contract's
   description but its releases, a release being an operation of the description that answers NOTHING and every other one answering a
@@ -221,7 +228,7 @@ members in order, a number in the shortest form that reads back as the same doub
   The program then exits with the code `stop` answered, 0 to 255, and with 1 when `stop` does not answer OK, which
   no vector judges since `stub-host`'s `stop` always does. When `start` refuses, the program calls nothing else and
   exits non-zero. Before `stop` the program deactivates every plugin it activated and releases every scope it opened,
-  and it unloads the libraries after `stop`; no record line witnesses either, so no vector judges them.
+  which a run recording releases witnesses, and it unloads the libraries after `stop`, which no record line witnesses.
 
 **A stop request.** A program is asked to end a run by a stop request, which it takes through its own interface and,
 from its command line, from its platform's terminate signals (SIGINT and SIGTERM on POSIX systems, SIGINT and SIGBREAK

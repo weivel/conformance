@@ -218,10 +218,10 @@ static int read_scope(reading *state, const weivel_json_value *entry, stub_plugi
 
 static int read_service_kind(reading *state, const weivel_json_value *entry, uint32_t *kind, const char *where) {
     static const char *const NAMES[] = {"echo",    "undescribed",    "malformed",     "nullId",
-                                        "emptyId", "nullDefinition", "unconventional"};
+                                        "emptyId", "nullDefinition", "unconventional", "unrevised"};
     static const uint32_t KINDS[] = {STUB_SERVICE_ECHO,         STUB_SERVICE_UNDESCRIBED,     STUB_SERVICE_MALFORMED,
                                      STUB_SERVICE_NULL_ID,      STUB_SERVICE_EMPTY_ID,        STUB_SERVICE_NULL_DEFINITION,
-                                     STUB_SERVICE_UNCONVENTIONAL};
+                                     STUB_SERVICE_UNCONVENTIONAL, STUB_SERVICE_UNREVISED};
     const char *name = text_member(entry, "kind");
     size_t at;
     for (at = 0; name != NULL && at < sizeof NAMES / sizeof NAMES[0]; at++) {
@@ -230,7 +230,8 @@ static int read_service_kind(reading *state, const weivel_json_value *entry, uin
             return 1;
         }
     }
-    return refuse(state, "%s.kind must be echo, undescribed, malformed, nullId, emptyId, nullDefinition or unconventional", where);
+    return refuse(state, "%s.kind must be echo, undescribed, malformed, nullId, emptyId, nullDefinition, unconventional or "
+                  "unrevised", where);
 }
 
 static int names_its_own_id(uint32_t kind) {
@@ -517,6 +518,12 @@ static int read_event_queue_capacity(reading *state, const weivel_json_value *ro
     return 1;
 }
 
+static int read_records_releases(reading *state, const weivel_json_value *root) {
+    const weivel_json_value *member = weivel_json_object_get(root, "recordsReleases");
+    return member == NULL || weivel_json_as_bool(member, &state->run->records_releases) ||
+           refuse(state, "recordsReleases must be true or false");
+}
+
 static int read_refusal(reading *state, const weivel_json_value *refuse_member, const char *key, char **detail) {
     const weivel_json_value *member = weivel_json_object_get(refuse_member, key);
     const char *text = weivel_json_as_string(member);
@@ -697,6 +704,7 @@ static int read_root(reading *state, const weivel_json_value *root) {
     return read_mode(state, root) && read_libraries(state, root) && read_plugins(state, root) &&
            read_action(state, root) && read_ticks(state, root) && read_exit(state, root) &&
            read_refusals(state, root) && read_malformed_tick(state, root) && read_event_queue_capacity(state, root) &&
+           read_records_releases(state, root) &&
            read_exports(state, root) && read_imports(state, root);
 }
 

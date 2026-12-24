@@ -394,6 +394,8 @@ static const weivel_standard_description *unconventional_description(void) {
     return &unconventional_echo_description;
 }
 
+static weivel_standard_description unrevised_echo_description;
+
 static const weivel_standard_description *description_of(uint32_t kind) {
     switch (kind) {
     case STUB_SERVICE_ECHO:
@@ -406,6 +408,10 @@ static const weivel_standard_description *description_of(uint32_t kind) {
         return NULL;
     case STUB_SERVICE_UNCONVENTIONAL:
         return unconventional_description();
+    case STUB_SERVICE_UNREVISED:
+        unrevised_echo_description = *stub_host_echo_description();
+        unrevised_echo_description.revision = 0;
+        return &unrevised_echo_description;
     default:
         return stub_host_echo_description();
     }
@@ -521,11 +527,25 @@ static weivel_status scopes_open(void *context, const char *manifest_path, weive
     return status;
 }
 
+static void record_release(const stub_plugin *plugin) {
+    const stub_run *run;
+    stub_line line = {NULL, 0, 0};
+    stub_lock();
+    run = stub_host_current_run();
+    if (run != NULL && run->records_releases) {
+        stub_line_add(&line, "release ");
+        stub_line_add(&line, plugin->name);
+        record_and_free(&line);
+    }
+    stub_unlock();
+}
+
 static void scopes_release_scope(void *context, weivel_standard_scope *scope) {
     (void)context;
     if (scope == NULL || scope->size < SCOPE_FIRST_SHAPE || scope->storage == NULL) {
         return;
     }
+    record_release(scope->storage);
     scope->config = NULL;
     scope->secrets = NULL;
     scope->paths = NULL;

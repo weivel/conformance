@@ -45,7 +45,9 @@ typedef enum stub_service_kind {
     /** The echo's description beside a NULL definition. */
     STUB_SERVICE_NULL_DEFINITION = 6,
     /** An echo of the plugin with a description that breaks only a convention of the check, its layout the echo's. */
-    STUB_SERVICE_UNCONVENTIONAL = 7
+    STUB_SERVICE_UNCONVENTIONAL = 7,
+    /** An echo of the plugin with a description that states no revision. */
+    STUB_SERVICE_UNREVISED = 8
 } stub_service_kind;
 
 /** Every member lives as long as the run, so a definition answered for the plugin stays valid across later calls. */
@@ -114,6 +116,8 @@ typedef struct stub_run {
      * a 0 is the default such a plan already reads.
      */
     int event_queue_capacity_given;
+    /** Whether a scope's release is recorded. */
+    int records_releases;
     /** The plan's `exports`, each text and list the run's own. */
     weivel_standard_host_export *exports;
     size_t export_count;

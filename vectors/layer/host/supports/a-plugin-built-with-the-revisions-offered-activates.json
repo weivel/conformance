@@ -36,9 +36,18 @@
           "alpha.echo": 1
         },
         "consumes": [
-          "weivel.config",
-          "weivel.log",
-          "alpha.echo"
+          {
+            "id": "weivel.config",
+            "optional": false
+          },
+          {
+            "id": "weivel.log",
+            "optional": false
+          },
+          {
+            "id": "alpha.echo",
+            "optional": false
+          }
         ],
         "activate": [
           {
