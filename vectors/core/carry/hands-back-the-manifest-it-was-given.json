@@ -5,7 +5,9 @@
   "given": {
     "manifest": {
       "id": "config-ledger",
-      "api": 2,
+      "contracts": {
+        "weivel.c": 2
+      },
       "vendorExtra": {
         "nested": [
           1,

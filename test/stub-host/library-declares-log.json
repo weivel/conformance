@@ -4,6 +4,7 @@
   "services": [
     {
       "id": "weivel.log",
+      "revision": 1,
       "description": "stub_host_log_description",
       "functions": [{ "name": "definition", "symbol": "stub_host_log_definition", "kind": "definition" }]
     }

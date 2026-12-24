@@ -213,6 +213,20 @@ registered, nothing reported. Both definitions are `described_mirror`, so the de
 size and offset a layer compares; only the comparison of the two answers refuses it. A layer that loads it binds one
 definition through another's description, and it fails here, C included, since the comparison is every layer's.
 
+## `description/a-description-of-another-revision-fails-the-load`
+
+A service's declared `revision` and its description's are one number, and a library whose two differ is not loaded.
+
+The suite builds the vector's `given` through its layer, the mirror declared at revision 2 while its header, and so its
+description, says 1, and witnesses what `description/a-broken-count-description-fails-the-load` does: the load refused as
+the caller's mistake, neither service registered, nothing reported. A program tells a plugin what it offers from the
+declaration, so a layer that loads such a library offers a revision nobody serves.
+
+## `description/a-contracts-description-of-another-revision-fails-the-load`
+
+The same for a contract the library publishes: `described.mirroring` is declared at revision 2 and its description says
+1, both services being sound.
+
 ## `description/a-definition-declared-without-its-description-loads-as-before`
 
 A definition whose service declares no description is loaded and registered as every definition was before

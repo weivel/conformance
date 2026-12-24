@@ -1,0 +1,77 @@
+{
+  "id": "host/supports/a-plugin-built-with-the-revisions-offered-activates",
+  "op": "host",
+  "covers": "host",
+  "given": {
+    "stubHost": {
+      "mode": "serve",
+      "plugins": [
+        {
+          "name": "alpha",
+          "directory": "alpha",
+          "manifest": "alpha/manifest.json",
+          "scope": true,
+          "services": [
+            {
+              "id": "alpha.echo",
+              "kind": "echo"
+            }
+          ]
+        },
+        {
+          "name": "beta",
+          "directory": "beta",
+          "manifest": "beta/manifest.json",
+          "scope": true
+        }
+      ]
+    },
+    "plugins": [
+      {
+        "name": "alpha",
+        "contracts": {
+          "{language}": 1,
+          "weivel.config": 1,
+          "weivel.log": 1,
+          "alpha.echo": 1
+        },
+        "consumes": [
+          "weivel.config",
+          "weivel.log",
+          "alpha.echo"
+        ],
+        "activate": [
+          {
+            "log": "up"
+          }
+        ]
+      },
+      {
+        "name": "beta",
+        "activate": [
+          {
+            "log": "up"
+          }
+        ]
+      }
+    ],
+    "stopAfter": "tick 1 first"
+  },
+  "then": {
+    "record": {
+      "equals": [
+        "start",
+        "open alpha scoped",
+        "log alpha info \"up\"",
+        "open beta scoped",
+        "log beta info \"up\"",
+        "started 2",
+        "outcome alpha activated no-detail",
+        "outcome beta activated no-detail",
+        "tick 1 first",
+        "stop"
+      ]
+    },
+    "exit": 0
+  }
+}

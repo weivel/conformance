@@ -1,0 +1,38 @@
+{
+  "id": "supports/refuses-a-needed-service-absent-from-complete-offers",
+  "op": "supports",
+  "covers": "12.1",
+  "given": {
+    "host": {
+      "offers": {
+        "kit.language": 1
+      },
+      "complete": true
+    },
+    "facts": {
+      "id": "thing",
+      "contracts": {
+        "kit.language": 1,
+        "store": 2
+      },
+      "services": {
+        "provides": [],
+        "consumes": [
+          {
+            "id": "store",
+            "optional": false
+          }
+        ]
+      }
+    }
+  },
+  "then": {
+    "supported": false,
+    "axis": "contract",
+    "refusal": {
+      "code": "incompatible",
+      "subject": "thing",
+      "hasFix": true
+    }
+  }
+}

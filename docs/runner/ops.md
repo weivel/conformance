@@ -12,10 +12,15 @@ and never the wording.
 
 ## `supports`
 
-Given `{ host: { applications, api }, facts }`, the manifest facts as the core holds them.
-Answers `{ supported, refusal, axis: "application" | "api" | null }`. `axis` names which check refused first,
-because a refusal that cites the api floor when the artifact was built for another application sends the author to
-the wrong line.
+Given `{ host: { applications, offers?, complete? }, facts }`, the manifest facts as the core holds them, its
+`contracts` an object of each contract's id and the revision the plugin was built with. `offers` is the same shape, each
+contract with the revision offered, and `complete` says that it is everything the plugin could be given; without
+`offers` the core is asked to compare no contract.
+Answers `{ supported, refusal, axis: "application" | "contract" | null, shortfalls: [{ id, builtWith, offered }] }`.
+`axis` names which check refused first, because a refusal that cites a contract when the plugin was built for another
+application sends the author to the wrong line. `shortfalls` lists what a supported plugin does without: the optional
+services and consumed capabilities offered at an earlier revision than it was built with, or, `offered` being 0, not at
+all.
 
 ## `boot`
 
@@ -117,7 +122,7 @@ hands it to the standard's reader. Answers `{ read, release, services, path, ref
 
 - `read` is true when the reader accepted the declaration. `release` and `services` are answered only then:
   `release` is the declared release symbol, null when the declaration names none, and `services` lists
-  `[{ id, functions: [{ name, symbol, kind }], description? }]` in the declaration's order, `kind` being `"bytes"` or
+  `[{ id, revision, functions: [{ name, symbol, kind }], description? }]` in the declaration's order, `kind` being `"bytes"` or
   `"definition"`, read off the standard's constants by value, or the number for one the kit does not name, and
   `description` the symbol the service declares for its definition's description, answered only when it declares one.
 - `path` is the refused field as the reader names it (`services[0].functions[1]`, `release`), null when read, and
@@ -134,7 +139,8 @@ reader refuses a definition beside another function at the function that brings 
 carries its context inside its own struct, and a declaration with a bytes function and no release at `release`, as
 `missing_field`. A third kind is refused at its `kind`, so naming a second kind opened no others. A `description` is a
 C identifier, refused at it as `wrong_type` when it is not a string and `invalid_value` when it is empty, and only a
-definition is described, so one beside a bytes function is refused there as `conflicting_field`.
+definition is described, so one beside a bytes function is refused there as `conflicting_field`. Every service and
+every contract states a `revision`, a whole number from 1, refused at it as `missing_field` or `invalid_value`.
 
 The same op under `vectors/layer/library/` loads a declaration through a language's host, and is witnessed as
 [the layer `library` vectors](../vectors/layer/library.md) say. A declaration whose services declare their

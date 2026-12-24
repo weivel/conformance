@@ -12,15 +12,15 @@ typedef struct {
 } pinned_count;
 
 static const pinned_count PINNED[] = {
-    {"core/supports", 4},   {"core/boot", 3},          {"core/order", 6},
+    {"core/supports", 17},   {"core/boot", 3},          {"core/order", 6},
     {"core/resolve", 6},    {"core/revoke", 2},        {"core/scope", 2},
     {"core/want", 3},       {"core/reach", 16},        {"core/unbound", 3},
     {"core/carry", 1},      {"core/consume", 16},      {"standard/identity", 19},
-    {"standard/validate", 43}, {"standard/library", 18}, {"standard/wire", 94}, {"standard/wire-transcript", 13},
+    {"standard/validate", 45}, {"standard/library", 21}, {"standard/wire", 94}, {"standard/wire-transcript", 13},
     {"layer/consume", 2},
     {"layer/want", 4},      {"layer/lifecycle", 6},    {"layer/library", 14},
-    {"layer/description", 6}, {"layer/description/binding", 24},
-    {"layer/host", 50},     {"layer/host/contract", 6}, {"layer/host/events", 16},
+    {"layer/description", 8}, {"layer/description/binding", 24},
+    {"layer/host", 50},     {"layer/host/contract", 7}, {"layer/host/supports", 7}, {"layer/host/events", 16},
     {"layer/host/wire", 7},
 };
 

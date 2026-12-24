@@ -1,0 +1,32 @@
+{
+  "id": "library/refuses-revision-0",
+  "op": "library",
+  "covers": "12.6",
+  "given": {
+    "declaration": {
+      "importName": "echo",
+      "version": "0.2.0",
+      "services": [
+        {
+          "id": "echo",
+          "revision": 0,
+          "description": "echo_service_description",
+          "functions": [
+            {
+              "name": "definition",
+              "symbol": "echo_service_definition",
+              "kind": "definition"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "then": {
+    "read": false,
+    "path": "services[0].revision",
+    "refusal": {
+      "code": "invalid_value"
+    }
+  }
+}

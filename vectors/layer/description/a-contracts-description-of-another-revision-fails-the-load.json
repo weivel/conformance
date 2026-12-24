@@ -1,0 +1,73 @@
+{
+  "id": "description/a-contracts-description-of-another-revision-fails-the-load",
+  "op": "description",
+  "covers": "12.6",
+  "given": {
+    "declaration": {
+      "importName": "described",
+      "version": "1.0.0",
+      "services": [
+        {
+          "id": "described-mirror",
+          "revision": 1,
+          "description": "described_mirror_description",
+          "functions": [
+            {
+              "name": "definition",
+              "symbol": "described_mirror_definition",
+              "kind": "definition"
+            }
+          ]
+        },
+        {
+          "id": "described-walker",
+          "revision": 1,
+          "description": "described_walker_description",
+          "functions": [
+            {
+              "name": "definition",
+              "symbol": "described_walker_definition",
+              "kind": "definition"
+            }
+          ]
+        }
+      ],
+      "contracts": [
+        {
+          "capability": "described.mirroring",
+          "revision": 2,
+          "description": "described_mirror_description"
+        }
+      ]
+    },
+    "holders": [
+      "agenda"
+    ],
+    "steps": [
+      {
+        "load": true
+      },
+      {
+        "holder": "agenda",
+        "get": "described-mirror"
+      },
+      {
+        "holder": "agenda",
+        "get": "described-walker"
+      }
+    ]
+  },
+  "then": {
+    "loaded": false,
+    "callersMistake": true,
+    "got": {
+      "equals": [
+        false,
+        false
+      ]
+    },
+    "reported": {
+      "equals": []
+    }
+  }
+}

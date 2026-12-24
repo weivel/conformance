@@ -9,6 +9,7 @@
       "services": [
         {
           "id": "echo",
+          "revision": 1,
           "description": 7,
           "functions": [
             {

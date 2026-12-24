@@ -1,0 +1,27 @@
+{
+  "id": "supports/refuses-an-earlier-revision",
+  "op": "supports",
+  "covers": "12.1",
+  "given": {
+    "host": {
+      "offers": {
+        "kit.language": 1
+      }
+    },
+    "facts": {
+      "id": "thing",
+      "contracts": {
+        "kit.language": 2
+      }
+    }
+  },
+  "then": {
+    "supported": false,
+    "axis": "contract",
+    "refusal": {
+      "code": "incompatible",
+      "subject": "thing",
+      "hasFix": true
+    }
+  }
+}

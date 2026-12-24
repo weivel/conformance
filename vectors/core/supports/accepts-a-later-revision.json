@@ -1,0 +1,25 @@
+{
+  "id": "supports/accepts-a-later-revision",
+  "op": "supports",
+  "covers": "12.1",
+  "given": {
+    "host": {
+      "offers": {
+        "kit.language": 4
+      }
+    },
+    "facts": {
+      "id": "thing",
+      "contracts": {
+        "kit.language": 2
+      }
+    }
+  },
+  "then": {
+    "supported": true,
+    "refusal": null,
+    "shortfalls": {
+      "equals": []
+    }
+  }
+}

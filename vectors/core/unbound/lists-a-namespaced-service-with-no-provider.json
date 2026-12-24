@@ -5,7 +5,7 @@
   "given": {
     "manifest": {
       "importName": "agenda",
-      "api": 1,
+      "contracts": { "weivel.c": 1 },
       "services": {
         "consumes": ["calendar:events"]
       }

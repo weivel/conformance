@@ -9,6 +9,7 @@
       "contracts": [
         {
           "capability": "echo.provider",
+          "revision": 1,
           "description": "echo_provider_description"
         }
       ]
@@ -26,6 +27,7 @@
       "equals": [
         {
           "capability": "echo.provider",
+          "revision": 1,
           "description": "echo_provider_description"
         }
       ]

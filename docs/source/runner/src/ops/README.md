@@ -27,7 +27,7 @@ The adapters: one C function per op the runner answers, each given a vector's `g
 - [session.h](../../../../../runner/src/ops/session.h) - `core_session`, why only waiting and watching are read off a handle, and the refusal answer
 - [standard_refusal.c](../../../../../runner/src/ops/standard_refusal.c) - the standard's refusal names, and the refusal answer that refuses one missing its detail or fix
 - [standard_refusal.h](../../../../../runner/src/ops/standard_refusal.h) - the standard refusal helpers
-- [supports.c](../../../../../runner/src/ops/supports.c) - `supports`: the core's compatibility check of a host and a manifest, and the axis that refused first
+- [supports.c](../../../../../runner/src/ops/supports.c) - `supports`: the core's compatibility check of a manifest against the applications and contracts offered, the axis that refused first, and the shortfalls
 - [unbound.c](../../../../../runner/src/ops/unbound.c) - `unbound`: the consumed ids the core cannot tie to a provider
 - [validate.c](../../../../../runner/src/ops/validate.c) - `validate`: a manifest against the published schema and the standard's rules, with the well-known list when the vector gives one
 - [want.c](../../../../../runner/src/ops/want.c) - `want`: a timed or untimed want on the adapter's clock, the deadline handed to the core before a registration due at the same moment

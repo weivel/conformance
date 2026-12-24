@@ -48,6 +48,8 @@ static void write_services(answer_writer *answer, const weivel_standard_library 
         answer_begin_object(answer);
         answer_key(answer, "id");
         answer_string(answer, library->services[service].id);
+        answer_key(answer, "revision");
+        answer_int(answer, library->services[service].revision);
         answer_key(answer, "functions");
         answer_begin_array(answer);
         for (function = 0; function < library->services[service].function_count; function++) {
@@ -72,6 +74,8 @@ static void write_contracts(answer_writer *answer, const weivel_standard_library
         answer_string(answer, library->contracts[contract].capability);
         answer_key(answer, "description");
         answer_string(answer, library->contracts[contract].description);
+        answer_key(answer, "revision");
+        answer_int(answer, library->contracts[contract].revision);
         answer_end_object(answer);
     }
     answer_end_array(answer);

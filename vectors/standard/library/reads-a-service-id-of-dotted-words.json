@@ -9,6 +9,7 @@
       "services": [
         {
           "id": "weivel.host",
+          "revision": 1,
           "functions": [
             {
               "name": "definition",
@@ -26,6 +27,7 @@
       "equals": [
         {
           "id": "weivel.host",
+          "revision": 1,
           "functions": [
             {
               "name": "definition",

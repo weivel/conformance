@@ -197,9 +197,16 @@ members in order, a number in the shortest form that reads back as the same doub
   that throws is; with neither set, `action_name` among the entry's actions, whatever services the plugin provides;
   with one set and the other not, or either one empty, the plan is malformed and ends the run as a malformed mode
   does, before any library is loaded, so `stop` follows `start` at once;
+- once a plugin's scope is open, and before its activation, the program asks the core whether the plugin's `contracts`
+  are met (`weivel_supports`), offering `weivel.<language>` at the revision of its own implementation, each service of
+  the loaded libraries that it withholds from no plugin at the revision their declarations state, the plugin's scope's
+  own services at the revision of their descriptions, and the standard's own the plugin is given. A plugin the core
+  refuses is not activated, its scope is released, and it is told as `refused` with a detail, and the plan goes on with
+  the next plugin. An optional service offered at an earlier revision than the plugin was built with is absent for that
+  plugin, as one nobody offers is; a service nobody offers is no reason to refuse it;
 - a plugin's provide of a capability that a loaded library publishes a contract for, under `contracts` in its
-  declaration, is refused when the implementation does not offer every operation of the contract's description but its
-  releases, a release being an operation of the description that answers NOTHING and every other one answering a
+  declaration, is refused when the implementation does not offer every operation in the first shape of the contract's
+  description but its releases, a release being an operation of the description that answers NOTHING and every other one answering a
   STATUS (`weivel/description.h`), so the operations to offer follow from the description alone and never from their
   names. The refusal's code is `contract-mismatch` and its subject the bare name of the first operation to offer, in
   the order the description lists them, that the implementation does not offer, and the capability is not provided:
@@ -208,7 +215,8 @@ members in order, a number in the shortest form that reads back as the same doub
   `next` takes the run its `run` answered, are both operations of the implementation itself, so the whole check is
   made at the provide. An implementation offering more than that, a release or an operation the description does not
   list, is accepted. A provide of a capability no loaded library publishes a contract for is never checked against
-  one;
+  one. An operation past the first shape was added by a later revision, so an implementation without it is accepted, and
+  its callers find it not offered;
 - `stop` last, once, whatever happened: after a refused `started` or `tick`, after the action, and on a stop request.
   The program then exits with the code `stop` answered, 0 to 255, and with 1 when `stop` does not answer OK, which
   no vector judges since `stub-host`'s `stop` always does. When `start` refuses, the program calls nothing else and
@@ -243,8 +251,10 @@ ran as a child, or ask the program it runs in process through that interface.
 - `plugins` says what each plugin's entry does, by `name`, in a form every language realises: `activate` is the steps
   its activation runs in order, and `actions` the actions it offers by name. The manifest consumes `weivel.config`,
   `weivel.secrets`, `weivel.paths` and `weivel.log`, so whatever the program offers the plugin under those ids it may
-  get, and `weivel.events` beside them when the plugin carries `events`, unless the plugin carries `consumes`, a list
-  of service ids its manifest consumes instead. A plugin's `events`, when it carries one, is its manifest's `events`
+  get, and `weivel.events` beside them when the plugin carries `events`, unless the plugin carries `consumes`, the list
+  its manifest consumes instead, each a service id or `{ id, optional }` as a manifest writes it. The manifest's
+  `contracts` names `weivel.<language>`, the suite's own language, at revision 1, unless the plugin carries `contracts`,
+  which its manifest then holds with the key `{language}` written as `weivel.<language>`. A plugin's `events`, when it carries one, is its manifest's `events`
   as written, `{ publishes: [<topic>...], subscribes: [<topic>...] }`, either list optional. A plugin's
   `provides`, when it carries one, maps each service id it provides, namespaced by its `name` as the manifest's
   `importName` (`alpha:accounts` for `alpha`), to that service's methods by name, each method written as an action
@@ -314,8 +324,9 @@ ran as a child, or ask the program it runs in process through that interface.
   publishes a contract under the capability `stub-host.tally`, described by `stub_host_tally_description`. That
   description is `stub_host_tally` of `test/stub-host/stub_host_tally.h`, written by `weivel-describe`, which
   `stub-host` implements nowhere: `count`, a plain operation; `run`, which answers a `stub_host_tally_run` handle;
-  `next`, which takes that handle back; and the releases `release_run` and `release_refusal`. So an implementation
-  of `stub-host.tally` offers `count`, `run` and `next`.
+  `next`, which takes that handle back; the releases `release_run` and `release_refusal`, where the first shape ends;
+  and `last`, which revision 2 added. So an implementation of `stub-host.tally` offers `count`, `run` and `next`, and
+  `last` when it was built with revision 2.
 
   The fourth, `library-publishes-the-relay.json`, declares no service and publishes a contract under the
   capability `stub-host.relay`, described by `stub_host_relay_description`, which `stub-host` implements nowhere
@@ -522,6 +533,28 @@ one's is `activated`.
   `next`, the release `release_run`, and `reset`, which the description does not list, and the provide succeeds;
 - `host/contract/a-capability-no-loaded-library-publishes-is-provided-unchecked`: the plan loads no library, so
   nothing publishes `stub-host.tally`, and `alpha`'s implementation offering `count` alone is provided.
+- `host/contract/an-implementation-lacking-only-an-appended-operation-is-accepted`: `alpha` offers `count`, `run` and
+  `next` and not `last`, which lies past the first shape, so its provide succeeds.
+
+## The `host/supports/` vectors
+
+These hold that a program asks about every plugin before it activates it. `beta`, which follows `alpha` in each, always
+activates. 4294967295 stands for a revision nobody has reached.
+
+- `host/supports/a-plugin-built-with-a-later-revision-of-its-language-is-refused`: `alpha` was built with a later
+  `weivel.<language>` than the program implements, so it is told as `refused` and never logs;
+- `host/supports/a-plugin-built-with-a-contract-nobody-offers-is-refused`: `alpha` names another language's contract and
+  not the program's, which nobody offers;
+- `host/supports/a-plugin-needing-a-later-revision-of-a-scope-service-is-refused`: `alpha` needs a later `weivel.config`
+  than its scope answers;
+- `host/supports/a-plugin-needing-a-later-revision-of-its-further-service-is-refused`: the same for an `echo` its scope
+  answers under `alpha.echo`, whose revision its description alone states;
+- `host/supports/a-plugin-built-with-the-revisions-offered-activates`: every contract `alpha` names is offered at its
+  revision, so it activates;
+- `host/supports/an-optional-service-at-an-earlier-revision-is-absent`: `alpha` consumes `weivel.config` as an option and
+  was built with a later revision, so it activates and its get answers nothing;
+- `host/supports/an-optional-service-nobody-offers-is-absent`: `alpha` consumes `kit.absent` as an option, which nobody
+  offers, and activates.
 
 ## Calls between programs
 

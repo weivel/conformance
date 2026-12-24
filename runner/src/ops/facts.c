@@ -186,16 +186,38 @@ int facts_service_offers(arena *owner, const weivel_json_value *array, weivel_se
     return 1;
 }
 
-static int api_level(const weivel_json_value *value, uint32_t *api) {
-    int64_t level = 0;
-    if (is_absent(value)) {
-        *api = 0;
+int facts_contracts(arena *owner, const weivel_json_value *object, weivel_contracts *contracts) {
+    weivel_contract *items;
+    size_t count;
+    size_t at;
+    contracts->items = NULL;
+    contracts->count = 0;
+    if (is_absent(object)) {
         return 1;
     }
-    if (!weivel_json_as_int64(value, &level) || level < 0 || level > UINT32_MAX) {
+    if (weivel_json_kind_of(object) != WEIVEL_JSON_OBJECT) {
         return 0;
     }
-    *api = (uint32_t)level;
+    count = weivel_json_object_size(object);
+    if (count == 0 || count > UINT32_MAX) {
+        return count == 0;
+    }
+    items = arena_take(owner, count, sizeof *items);
+    if (items == NULL) {
+        return 0;
+    }
+    for (at = 0; at < count; at++) {
+        int64_t revision = 0;
+        if (!weivel_json_as_int64(weivel_json_object_value_at(object, at), &revision) || revision < 0 ||
+            revision > UINT32_MAX) {
+            return 0;
+        }
+        items[at].size = (uint32_t)sizeof items[at];
+        items[at].id = weivel_json_object_key_at(object, at);
+        items[at].revision = (uint32_t)revision;
+    }
+    contracts->items = items;
+    contracts->count = (uint32_t)count;
     return 1;
 }
 
@@ -220,7 +242,8 @@ int facts_manifest(arena *owner, const weivel_json_value *object, weivel_manifes
     if (object == NULL || weivel_json_kind_of(object) != WEIVEL_JSON_OBJECT) {
         return 0;
     }
-    return import_name(object, &manifest->import_name) && api_level(weivel_json_object_get(object, "api"), &manifest->api) &&
+    return import_name(object, &manifest->import_name) &&
+           facts_contracts(owner, weivel_json_object_get(object, "contracts"), &manifest->contracts) &&
            optional_string(weivel_json_object_get(object, "entry"), &manifest->entry) &&
            optional_string(weivel_json_object_get(object, "identity"), &manifest->identity) &&
            facts_strings(owner, weivel_json_object_get(object, "targets"), &manifest->targets) &&

@@ -27,7 +27,7 @@ typedef struct stub_host_relay_greeting {
 /** A run of counts being read, the implementation's from the `count` that answered it until release_run. */
 typedef struct stub_host_relay_run stub_host_relay_run;
 
-/** The relay contract. First shape ends at `release_refusal`. */
+/** The relay contract. First shape ends at `release_refusal`. @revision 1 */
 typedef struct stub_host_relay {
     uint32_t size;
     void *context;

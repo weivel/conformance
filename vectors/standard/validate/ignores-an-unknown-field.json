@@ -6,7 +6,9 @@
     "schema": "plugin.schema.json",
     "manifest": {
       "importName": "config-ledger",
-      "api": 1,
+      "contracts": {
+        "weivel.c": 1
+      },
       "language": "c",
       "entry": "dist/index.js",
       "capabilities": {

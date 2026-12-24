@@ -6,7 +6,7 @@
     "schema": "plugin.schema.json",
     "manifest": {
       "importName": "config-ledger",
-      "api": "one",
+      "contracts": "one",
       "language": "c",
       "entry": "dist/index.js",
       "capabilities": {
@@ -20,7 +20,7 @@
     "valid": false,
     "paths": {
       "equals": [
-        "api"
+        "contracts"
       ]
     },
     "refusal": {

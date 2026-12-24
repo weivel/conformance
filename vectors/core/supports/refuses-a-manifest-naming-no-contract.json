@@ -1,0 +1,24 @@
+{
+  "id": "supports/refuses-a-manifest-naming-no-contract",
+  "op": "supports",
+  "covers": "12.1",
+  "given": {
+    "host": {
+      "offers": {
+        "kit.language": 1
+      }
+    },
+    "facts": {
+      "id": "thing"
+    }
+  },
+  "then": {
+    "supported": false,
+    "axis": "contract",
+    "refusal": {
+      "code": "incompatible",
+      "subject": "thing",
+      "hasFix": true
+    }
+  }
+}

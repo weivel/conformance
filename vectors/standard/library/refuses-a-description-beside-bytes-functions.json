@@ -10,6 +10,7 @@
       "services": [
         {
           "id": "echo",
+          "revision": 1,
           "description": "echo_service_description",
           "functions": [
             {

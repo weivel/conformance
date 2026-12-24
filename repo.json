@@ -8,8 +8,8 @@
   "standards": [
     {
       "name": "kit",
-      "version": 10,
-      "oldest": 1
+      "version": 11,
+      "oldest": 11
     }
   ],
   "dependencies": [

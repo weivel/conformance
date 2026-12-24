@@ -28,8 +28,11 @@ int facts_service_wants(arena *owner, const weivel_json_value *array, weivel_ser
 /** Each entry an id, or `{ id, attributes? }`. */
 int facts_service_offers(arena *owner, const weivel_json_value *array, weivel_service_offers *offers);
 
+/** `object` maps each contract's id to its revision, in the object's order. */
+int facts_contracts(arena *owner, const weivel_json_value *object, weivel_contracts *contracts);
+
 /**
- * A manifest's facts: `importName` (or `id` when it has none), `api`, `entry`, `targets`, `identity`,
+ * A manifest's facts: `importName` (or `id` when it has none), `contracts`, `entry`, `targets`, `identity`,
  * `permissions`, and `capabilities` and `services`, each `{ provides, consumes }`. Any other member is ignored.
  */
 int facts_manifest(arena *owner, const weivel_json_value *object, weivel_manifest *manifest);

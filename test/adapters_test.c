@@ -71,12 +71,14 @@ static void names_every_refusal_code_as_the_header_spells_it(void) {
     CHECK(session_refusal_name(WEIVEL_REFUSAL_PROVIDED_TWICE + 1) == NULL);
 }
 
-static void answers_the_api_axis_when_only_the_floor_refuses(void) {
-    weivel_json_value *answer = answer_of(adapter_supports, "{\"host\":{\"applications\":[\"studio\"],\"api\":1},"
-                                                     "\"facts\":{\"id\":\"thing\",\"api\":2,\"targets\":[\"studio\"]}}");
+static void answers_the_contract_axis_when_only_a_contract_refuses(void) {
+    weivel_json_value *answer =
+        answer_of(adapter_supports, "{\"host\":{\"applications\":[\"studio\"],\"offers\":{\"kit.language\":1}},"
+                                    "\"facts\":{\"id\":\"thing\",\"contracts\":{\"kit.language\":2},"
+                                    "\"targets\":[\"studio\"]}}");
     CHECK(answer != NULL);
     CHECK(flag_at(answer, "supported") == 0);
-    check_text(text_at(answer, "axis"), "api", "axis");
+    check_text(text_at(answer, "axis"), "contract", "axis");
     check_text(text_at(weivel_json_object_get(answer, "refusal"), "code"), "incompatible", "refusal code");
     CHECK(text_at(weivel_json_object_get(answer, "refusal"), "detail") != NULL);
     check_text(text_at(refusal_of(answer), "subject"), "thing", "incompatible subject");
@@ -158,7 +160,7 @@ static void refuses_to_answer_a_unit_whose_lists_are_not_arrays(void) {
 
 static void hands_the_object_form_of_a_consumed_service_to_the_core(void) {
     weivel_json_value *answer = answer_of(adapter_unbound,
-                                   "{\"manifest\":{\"importName\":\"agenda\",\"api\":1,\"services\":{\"consumes\":["
+                                   "{\"manifest\":{\"importName\":\"agenda\",\"contracts\":{\"weivel.c\":1},\"services\":{\"consumes\":["
                                    "\"mail:inbox\",{\"id\":\"calendar:events\",\"optional\":true},"
                                    "{\"id\":\"notes:pages\",\"provider\":\"forge:7\"},\"accounts\"]}}}");
     const weivel_json_value *services = weivel_json_object_get(answer, "services");
@@ -224,7 +226,7 @@ static void answers_nothing_for_a_want_that_never_settled(void) {
 }
 
 static void hands_back_the_payload_it_was_given(void) {
-    weivel_json_value *answer = answer_of(adapter_carry, "{\"manifest\":{\"id\":\"thing\",\"api\":1}}");
+    weivel_json_value *answer = answer_of(adapter_carry, "{\"manifest\":{\"id\":\"thing\",\"contracts\":{\"weivel.c\":1}}}");
     CHECK(answer != NULL);
     CHECK(flag_at(answer, "sameObject") == 1);
     weivel_json_free(answer);
@@ -348,7 +350,7 @@ static void reads_a_rejection_only_for_the_codes_the_contract_means(void) {
 }
 
 #define BARE_ROUTING                                                                                              \
-    "\"manifest\":{\"importName\":\"a\",\"api\":2,\"language\":\"c\",\"services\":{\"provides\":[\"routing\"]}}"
+    "\"manifest\":{\"importName\":\"a\",\"contracts\":{\"weivel.c\":2},\"language\":\"c\",\"services\":{\"provides\":[\"routing\"]}}"
 
 static void names_every_standard_refusal_code_as_the_header_spells_it(void) {
     check_text(standard_refusal_name(WEIVEL_STANDARD_REFUSAL_WRONG_TYPE), "wrong_type", "wrong type");
@@ -413,7 +415,7 @@ static void skips_the_well_known_rule_only_when_the_list_is_absent(void) {
 static void hands_the_validator_a_string_with_an_escaped_newline_intact(void) {
     weivel_json_value *answer = answer_of(adapter_validate,
                                           "{\"schema\":\"plugin.schema.json\",\"manifest\":{\"importName\":\"a\\n\","
-                                          "\"api\":2,\"language\":\"c\"}}");
+                                          "\"contracts\":{\"weivel.c\":2},\"language\":\"c\"}}");
     CHECK(flag_at(answer, "valid") == 0);
     check_text(text_at(weivel_json_object_get(answer, "refusal"), "code"), "invalid_value", "escaped newline code");
     check_text(text_at(weivel_json_object_get(answer, "refusal"), "path"), "importName", "escaped newline path");
@@ -478,7 +480,7 @@ static void answers_a_read_declaration_service_by_service(void) {
     weivel_json_value *answer = answer_of(
         adapter_library,
         "{\"declaration\":{\"importName\":\"echo\",\"version\":\"1\",\"services\":["
-        "{\"id\":\"echo\",\"functions\":[{\"name\":\"definition\",\"symbol\":\"echo_service_definition\","
+        "{\"id\":\"echo\",\"revision\":1,\"functions\":[{\"name\":\"definition\",\"symbol\":\"echo_service_definition\","
         "\"kind\":\"definition\"}]}]}}");
     CHECK(flag_at(answer, "read") == 1);
     CHECK(is_null_at(answer, "release"));
@@ -492,7 +494,8 @@ static void answers_a_read_declaration_service_by_service(void) {
 static void answers_the_contracts_a_declaration_publishes(void) {
     weivel_json_value *answer =
         answer_of(adapter_library, "{\"declaration\":{\"importName\":\"echo\",\"version\":\"1\",\"contracts\":["
-                                   "{\"capability\":\"echo.provider\",\"description\":\"echo_provider_description\"}]}}");
+                                   "{\"capability\":\"echo.provider\",\"revision\":1,"
+                                   "\"description\":\"echo_provider_description\"}]}}");
     const weivel_json_value *contracts = weivel_json_object_get(answer, "contracts");
     CHECK(flag_at(answer, "read") == 1);
     CHECK(weivel_json_array_length(weivel_json_object_get(answer, "services")) == 0);
@@ -506,7 +509,7 @@ static void answers_the_contracts_a_declaration_publishes(void) {
 static void answers_a_refused_declaration_by_its_path(void) {
     weivel_json_value *answer =
         answer_of(adapter_library, "{\"declaration\":{\"importName\":\"echo\",\"version\":\"1\",\"services\":["
-                                   "{\"id\":\"echo\",\"functions\":[{\"name\":\"echo\",\"symbol\":\"echo_echo\","
+                                   "{\"id\":\"echo\",\"revision\":1,\"functions\":[{\"name\":\"echo\",\"symbol\":\"echo_echo\","
                                    "\"kind\":\"bytes\"}]}]}}");
     CHECK(flag_at(answer, "read") == 0);
     CHECK(weivel_json_object_get(answer, "services") == NULL);
@@ -615,7 +618,7 @@ static void answers_nothing_for_a_wire_question_it_cannot_read(void) {
 
 int main(void) {
     names_every_refusal_code_as_the_header_spells_it();
-    answers_the_api_axis_when_only_the_floor_refuses();
+    answers_the_contract_axis_when_only_a_contract_refuses();
     names_the_need_a_refused_boot_lacks();
     names_the_id_an_undeclared_reach_was_for();
     names_the_constraint_a_refused_want_missed();

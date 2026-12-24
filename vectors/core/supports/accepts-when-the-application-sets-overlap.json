@@ -8,18 +8,25 @@
         "editor",
         "studio"
       ],
-      "api": 2
+      "offers": {
+        "kit.language": 1
+      }
     },
     "facts": {
       "id": "studio-thing",
-      "api": 1,
+      "contracts": {
+        "kit.language": 1
+      },
       "targets": [
         "studio"
       ]
     }
   },
   "then": {
+    "supported": true,
     "refusal": null,
-    "supported": true
+    "shortfalls": {
+      "equals": []
+    }
   }
 }

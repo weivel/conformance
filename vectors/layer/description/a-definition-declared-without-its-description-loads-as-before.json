@@ -9,6 +9,7 @@
       "services": [
         {
           "id": "described-mirror",
+          "revision": 1,
           "functions": [
             {
               "name": "definition",

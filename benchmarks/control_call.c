@@ -71,7 +71,6 @@ static int build_core(bench_core *bench) {
     want.id = consumed_id;
     weivel_manifest manifest = WEIVEL_INIT(weivel_manifest);
     manifest.import_name = "bench";
-    manifest.api = WEIVEL_API_VERSION;
     manifest.services.consumes.items = &want;
     manifest.services.consumes.count = 1;
     weivel_handle registration = 0;

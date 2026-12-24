@@ -1,0 +1,29 @@
+{
+  "id": "validate/requires-contracts",
+  "op": "validate",
+  "covers": "12.6",
+  "given": {
+    "schema": "plugin.schema.json",
+    "manifest": {
+      "importName": "example-plugin",
+      "language": "c",
+      "entry": "dist/index.js",
+      "capabilities": {
+        "provides": [
+          "provider"
+        ]
+      }
+    }
+  },
+  "then": {
+    "valid": false,
+    "paths": {
+      "equals": [
+        "contracts"
+      ]
+    },
+    "refusal": {
+      "code": "missing_field"
+    }
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "id": "supports/compares-no-contract-the-plugin-provides",
+  "op": "supports",
+  "covers": "12.1",
+  "given": {
+    "host": {
+      "offers": {
+        "kit.language": 1,
+        "notes.reader": 1
+      }
+    },
+    "facts": {
+      "id": "thing",
+      "contracts": {
+        "kit.language": 1,
+        "notes.reader": 2
+      },
+      "capabilities": {
+        "provides": [
+          "notes.reader"
+        ],
+        "consumes": []
+      }
+    }
+  },
+  "then": {
+    "supported": true,
+    "refusal": null,
+    "shortfalls": {
+      "equals": []
+    }
+  }
+}
