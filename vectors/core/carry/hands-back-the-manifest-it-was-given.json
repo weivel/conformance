@@ -4,7 +4,7 @@
   "covers": "invariant-4",
   "given": {
     "manifest": {
-      "id": "config-ledger",
+      "id": "example-plugin",
       "api": 2,
       "vendorExtra": {
         "nested": [

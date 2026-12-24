@@ -10,7 +10,7 @@ file(MAKE_DIRECTORY "${root}")
 
 # Spelled in pieces because the names gate reads this file and would refuse the words it plants.
 string(CONCAT hosting_directory ".git" "hub")
-string(CONCAT first_name "spi" "sor")
+string(CONCAT first_name "bayo" "net")
 string(CONCAT second_name "Git" "Hub")
 string(TOLOWER "${second_name}" second_word)
 

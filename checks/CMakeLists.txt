@@ -128,7 +128,7 @@ add_test(NAME kit_names_no_foreign_word
 configure_file(names.txt ${PROJECT_BINARY_DIR}/pinned-kit/names.txt COPYONLY)
 add_test(NAME kit_names_no_foreign_word_with_a_pinned_list
     COMMAND weivel-names ${PROJECT_SOURCE_DIR} ${PROJECT_BINARY_DIR}/pinned-kit/names.txt)
-add_test(NAME names_list_holds_the_nine_words
+add_test(NAME names_list_holds_the_four_words
     COMMAND ${CMAKE_COMMAND} -DWORDS=${CMAKE_CURRENT_SOURCE_DIR}/names.txt
         -P ${PROJECT_SOURCE_DIR}/test/names_list_test.cmake)
 add_test(NAME languages_list_holds_the_pinned_lines

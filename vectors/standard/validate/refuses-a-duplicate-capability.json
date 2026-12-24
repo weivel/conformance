@@ -5,7 +5,7 @@
   "given": {
     "schema": "plugin.schema.json",
     "manifest": {
-      "importName": "config-ledger",
+      "importName": "example-plugin",
       "api": 2,
       "language": "c",
       "entry": "dist/index.js",
