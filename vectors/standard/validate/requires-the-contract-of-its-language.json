@@ -1,0 +1,26 @@
+{
+  "id": "validate/requires-the-contract-of-its-language",
+  "op": "validate",
+  "covers": "12.6",
+  "given": {
+    "schema": "plugin.schema.json",
+    "manifest": {
+      "importName": "thing",
+      "contracts": {
+        "weivel.other": 1
+      },
+      "language": "c"
+    }
+  },
+  "then": {
+    "valid": false,
+    "paths": {
+      "equals": [
+        "contracts[\"weivel.c\"]"
+      ]
+    },
+    "refusal": {
+      "code": "missing_field"
+    }
+  }
+}

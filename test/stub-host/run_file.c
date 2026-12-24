@@ -518,10 +518,9 @@ static int read_event_queue_capacity(reading *state, const weivel_json_value *ro
     return 1;
 }
 
-static int read_records_releases(reading *state, const weivel_json_value *root) {
-    const weivel_json_value *member = weivel_json_object_get(root, "recordsReleases");
-    return member == NULL || weivel_json_as_bool(member, &state->run->records_releases) ||
-           refuse(state, "recordsReleases must be true or false");
+static int read_switch(reading *state, const weivel_json_value *root, const char *name, int *on) {
+    const weivel_json_value *member = weivel_json_object_get(root, name);
+    return member == NULL || weivel_json_as_bool(member, on) || refuse(state, "%s must be true or false", name);
 }
 
 static int read_refusal(reading *state, const weivel_json_value *refuse_member, const char *key, char **detail) {
@@ -704,7 +703,8 @@ static int read_root(reading *state, const weivel_json_value *root) {
     return read_mode(state, root) && read_libraries(state, root) && read_plugins(state, root) &&
            read_action(state, root) && read_ticks(state, root) && read_exit(state, root) &&
            read_refusals(state, root) && read_malformed_tick(state, root) && read_event_queue_capacity(state, root) &&
-           read_records_releases(state, root) &&
+           read_switch(state, root, "recordsReleases", &state->run->records_releases) &&
+           read_switch(state, root, "recordsDetails", &state->run->records_details) &&
            read_exports(state, root) && read_imports(state, root);
 }
 

@@ -7,7 +7,8 @@
     "manifest": {
       "importName": "config-ledger",
       "contracts": {
-        "weivel.c": 1
+        "weivel.c": 1,
+        "provider": 1
       },
       "language": "c",
       "entry": "dist/index.js",

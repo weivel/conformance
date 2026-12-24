@@ -16,11 +16,11 @@ static const pinned_count PINNED[] = {
     {"core/resolve", 6},    {"core/revoke", 2},        {"core/scope", 2},
     {"core/want", 3},       {"core/reach", 16},        {"core/unbound", 3},
     {"core/carry", 1},      {"core/consume", 16},      {"standard/identity", 19},
-    {"standard/validate", 45}, {"standard/library", 21}, {"standard/wire", 94}, {"standard/wire-transcript", 13},
+    {"standard/validate", 47}, {"standard/library", 21}, {"standard/wire", 94}, {"standard/wire-transcript", 13},
     {"layer/consume", 2},
     {"layer/want", 4},      {"layer/lifecycle", 6},    {"layer/library", 14},
     {"layer/description", 8}, {"layer/description/binding", 24},
-    {"layer/host", 50},     {"layer/host/contract", 7}, {"layer/host/supports", 12}, {"layer/host/events", 16},
+    {"layer/host", 50},     {"layer/host/contract", 7}, {"layer/host/supports", 17}, {"layer/host/events", 16},
     {"layer/host/wire", 7},
 };
 

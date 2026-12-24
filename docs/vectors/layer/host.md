@@ -97,6 +97,8 @@ is an object:
   a service and method the plan cannot hold.
 
 - `recordsReleases: true` has the release of every scope recorded; absent, none is.
+- `recordsDetails: true` has an outcome's line hold its detail, where the core wrote it, so a vector can judge what the
+  user reads; absent, the line says only that there is one.
 
 A file that breaks this shape makes `start` refuse, its detail naming the member.
 
@@ -138,7 +140,7 @@ members in order, a number in the shortest form that reads back as the same doub
 | `log <plugin> <level> "<message>"`, then ` <fields>` when fields were given | the plugin's log wrote an entry; the level is `trace`, `debug`, `info`, `warn` or `error` |
 | `set <plugin> "<key>" <value>` | the plugin's config stored a setting |
 | `started <count>` | `started` was called with that many outcomes |
-| `outcome <plugin> <state> detail` or `... no-detail` | one per outcome, in the order handed in: `activated`, `refused`, `failed`, or `state-<n>`; `detail` when the outcome carried a non-empty detail |
+| `outcome <plugin> <state> detail` or `... no-detail` | one per outcome, in the order handed in: `activated`, `refused`, `failed`, or `state-<n>`; `detail` when the outcome carried a non-empty detail, the detail itself as a JSON string in a run whose file says `recordsDetails` |
 | `tick <n> first`, `tick <n> on-time`, `tick <n> early` or `tick <n> unasked` | the `n`th tick: the first, one whose `now` reached the time the previous tick answered, one that came before it, or one after a tick answered none |
 | `finished result <value>`, `finished none`, `finished failure` or `finished malformed` | the action answered a value, answered nothing (kind NONE), threw, or `finished` was handed both or neither |
 | `stop` | `stop` was called |
@@ -205,7 +207,9 @@ members in order, a number in the shortest form that reads back as the same doub
   are met (`weivel_supports`), offering `weivel.<language>` at the revision of its own implementation, each service of
   the loaded libraries that it withholds from no plugin at the revision their declarations state, the plugin's scope's
   own services at the revision of their descriptions, and `weivel.events` at the revision of the standard's, whether
-  the plugin declares events or not. A scope answering a described service whose description states no revision is
+  the plugin declares events or not. Beside them it offers every service the manifests of the plan's other plugins
+  provide, at the revision their `contracts` name, but those of a plugin already refused or failed, and calls the offers
+  complete, so a needed service nobody of the run brings refuses the plugin with the core's detail. A scope answering a described service whose description states no revision is
   refused, since the plugin could not be judged by it. A plugin the core
   refuses is not activated, its scope is released, and it is told as `refused` with a detail, and the plan goes on with
   the next plugin. An optional service offered at an earlier revision than the plugin was built with, `weivel.events`
@@ -260,8 +264,9 @@ ran as a child, or ask the program it runs in process through that interface.
   `weivel.secrets`, `weivel.paths` and `weivel.log`, so whatever the program offers the plugin under those ids it may
   get, and `weivel.events` beside them when the plugin carries `events`, unless the plugin carries `consumes`, the list
   its manifest consumes instead, each a service id or `{ id, optional }` as a manifest writes it. The manifest's
-  `contracts` names `weivel.<language>`, the suite's own language, at revision 1, unless the plugin carries `contracts`,
-  which its manifest then holds with the key `{language}` written as `weivel.<language>`. A plugin's `events`, when it carries one, is its manifest's `events`
+  `contracts` names `weivel.<language>`, the suite's own language, and every service and capability the manifest provides
+  or consumes, each at revision 1 but those the plugin's own `contracts` states otherwise or adds, the key `{language}`
+  standing for `weivel.<language>`. A plugin's `events`, when it carries one, is its manifest's `events`
   as written, `{ publishes: [<topic>...], subscribes: [<topic>...] }`, either list optional. A plugin's
   `provides`, when it carries one, maps each service id it provides, namespaced by its `name` as the manifest's
   `importName` (`alpha:accounts` for `alpha`), to that service's methods by name, each method written as an action
@@ -560,6 +565,16 @@ always activates. 4294967295 stands for a revision nobody has reached.
   revision, so it activates;
 - `host/supports/an-optional-service-at-an-earlier-revision-is-absent`: `alpha` consumes `weivel.config` as an option and
   was built with a later revision, so it activates and its get answers nothing;
+- `host/supports/a-plugin-needing-a-service-nobody-offers-is-refused`: `alpha` needs `kit.absent`, and its outcome says it is
+  not offered;
+- `host/supports/a-plugin-needing-a-service-offered-only-under-its-next-contract-is-refused`: `alpha` needs `alpha.echo` and
+  its scope answers `alpha.echo.2`, which its outcome names;
+- `host/supports/a-plugin-needing-a-service-a-later-plugin-provides-activates`: `beta`, later in the plan, provides what
+  `alpha` needs, so `alpha` activates before it;
+- `host/supports/a-plugin-needing-a-later-revision-of-another-plugins-service-is-refused`: the revision is the one `beta`
+  was built with;
+- `host/supports/a-plugin-needing-a-service-of-a-refused-plugin-is-refused`: `beta` comes first and is refused, so nobody
+  brings what `alpha` needs;
 - `host/supports/an-optional-service-nobody-offers-is-absent`: `alpha` consumes `kit.absent` as an option, which nobody
   offers, and activates;
 - `host/supports/a-plugin-needing-a-later-revision-of-its-events-is-refused` and

@@ -1,0 +1,77 @@
+{
+  "id": "host/supports/a-plugin-needing-a-later-revision-of-another-plugins-service-is-refused",
+  "op": "host",
+  "covers": "host",
+  "given": {
+    "stubHost": {
+      "mode": "serve",
+      "plugins": [
+        {
+          "name": "alpha",
+          "directory": "alpha",
+          "manifest": "alpha/manifest.json",
+          "scope": true
+        },
+        {
+          "name": "beta",
+          "directory": "beta",
+          "manifest": "beta/manifest.json",
+          "scope": true
+        }
+      ],
+      "recordsDetails": true
+    },
+    "plugins": [
+      {
+        "name": "alpha",
+        "contracts": {
+          "beta:clock": 2
+        },
+        "consumes": [
+          "weivel.log",
+          {
+            "id": "beta:clock",
+            "optional": false
+          }
+        ],
+        "activate": [
+          {
+            "throw": "alpha was activated without a service it needs"
+          }
+        ]
+      },
+      {
+        "name": "beta",
+        "activate": [
+          {
+            "log": "up"
+          }
+        ],
+        "provides": {
+          "beta:clock": {
+            "read": {
+              "answer": "noon"
+            }
+          }
+        }
+      }
+    ],
+    "stopAfter": "tick 1 first"
+  },
+  "then": {
+    "record": {
+      "equals": [
+        "start",
+        "open alpha scoped",
+        "open beta scoped",
+        "log beta info \"up\"",
+        "started 2",
+        "outcome alpha refused \"needs revision 2 of \\\"beta:clock\\\", and revision 1 is offered\"",
+        "outcome beta activated no-detail",
+        "tick 1 first",
+        "stop"
+      ]
+    },
+    "exit": 0
+  }
+}

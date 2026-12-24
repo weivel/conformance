@@ -118,6 +118,8 @@ typedef struct stub_run {
     int event_queue_capacity_given;
     /** Whether a scope's release is recorded. */
     int records_releases;
+    /** Whether an outcome's line holds its detail, and not only that there is one. */
+    int records_details;
     /** The plan's `exports`, each text and list the run's own. */
     weivel_standard_host_export *exports;
     size_t export_count;

@@ -1,0 +1,51 @@
+{
+  "id": "validate/requires-a-contract-for-everything-listed",
+  "op": "validate",
+  "covers": "12.6",
+  "given": {
+    "schema": "plugin.schema.json",
+    "manifest": {
+      "importName": "thing",
+      "contracts": {
+        "weivel.c": 1,
+        "store": 2
+      },
+      "language": "c",
+      "entry": "thing.plugin",
+      "capabilities": {
+        "provides": [
+          "screens"
+        ],
+        "consumes": [
+          "page.style"
+        ]
+      },
+      "services": {
+        "provides": [
+          "thing:pages"
+        ],
+        "consumes": [
+          "store",
+          {
+            "id": "clock",
+            "optional": false
+          }
+        ]
+      }
+    }
+  },
+  "then": {
+    "valid": false,
+    "paths": {
+      "equals": [
+        "contracts.screens",
+        "contracts[\"page.style\"]",
+        "contracts[\"thing:pages\"]",
+        "contracts.clock"
+      ]
+    },
+    "refusal": {
+      "code": "missing_field"
+    }
+  }
+}

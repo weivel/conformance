@@ -7,7 +7,7 @@
     "manifest": {
       "importName": "a",
       "contracts": {
-        "weivel.c": 2
+        "weivel.typescript": 1
       },
       "language": "typescript"
     }

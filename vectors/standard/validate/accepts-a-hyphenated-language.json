@@ -7,7 +7,7 @@
     "manifest": {
       "importName": "a",
       "contracts": {
-        "weivel.c": 2
+        "weivel.objective-c": 1
       },
       "language": "objective-c"
     }

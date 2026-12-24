@@ -7,7 +7,8 @@
     "manifest": {
       "importName": "a",
       "contracts": {
-        "weivel.c": 2
+        "weivel.c": 2,
+        "x:y": 1
       },
       "language": "c",
       "services": {

@@ -350,7 +350,7 @@ static void reads_a_rejection_only_for_the_codes_the_contract_means(void) {
 }
 
 #define BARE_ROUTING                                                                                              \
-    "\"manifest\":{\"importName\":\"a\",\"contracts\":{\"weivel.c\":2},\"language\":\"c\",\"services\":{\"provides\":[\"routing\"]}}"
+    "\"manifest\":{\"importName\":\"a\",\"contracts\":{\"routing\":1,\"weivel.c\":2},\"language\":\"c\",\"services\":{\"provides\":[\"routing\"]}}"
 
 static void names_every_standard_refusal_code_as_the_header_spells_it(void) {
     check_text(standard_refusal_name(WEIVEL_STANDARD_REFUSAL_WRONG_TYPE), "wrong_type", "wrong type");
