@@ -1,0 +1,32 @@
+{
+  "id": "library/refuses-a-host-only-mark-that-is-not-a-boolean",
+  "op": "library",
+  "covers": "12.6",
+  "given": {
+    "declaration": {
+      "importName": "echo",
+      "version": "0.2.0",
+      "services": [
+        {
+          "id": "echo",
+          "revision": 1,
+          "hostOnly": "yes",
+          "functions": [
+            {
+              "name": "definition",
+              "symbol": "echo_service_definition",
+              "kind": "definition"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "then": {
+    "read": false,
+    "path": "services[0].hostOnly",
+    "refusal": {
+      "code": "wrong_type"
+    }
+  }
+}

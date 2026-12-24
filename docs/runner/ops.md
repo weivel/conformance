@@ -123,7 +123,7 @@ hands it to the standard's reader. Answers `{ read, release, services, path, ref
 
 - `read` is true when the reader accepted the declaration. `release` and `services` are answered only then:
   `release` is the declared release symbol, null when the declaration names none, and `services` lists
-  `[{ id, revision, functions: [{ name, symbol, kind }], description? }]` in the declaration's order, `kind` being `"bytes"` or
+  `[{ id, revision, hostOnly?, functions: [{ name, symbol, kind }], description? }]` in the declaration's order, `kind` being `"bytes"` or
   `"definition"`, read off the standard's constants by value, or the number for one the kit does not name, and
   `description` the symbol the service declares for its definition's description, answered only when it declares one.
 - `path` is the refused field as the reader names it (`services[0].functions[1]`, `release`), null when read, and

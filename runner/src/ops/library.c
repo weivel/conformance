@@ -50,6 +50,10 @@ static void write_services(answer_writer *answer, const weivel_standard_library 
         answer_string(answer, library->services[service].id);
         answer_key(answer, "revision");
         answer_int(answer, library->services[service].revision);
+        if (library->services[service].host_only) {
+            answer_key(answer, "hostOnly");
+            answer_bool(answer, 1);
+        }
         answer_key(answer, "functions");
         answer_begin_array(answer);
         for (function = 0; function < library->services[service].function_count; function++) {

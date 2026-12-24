@@ -331,9 +331,10 @@ ran as a child, or ask the program it runs in process through that interface.
 
   A library of `stubHost`'s `libraries` may be `{ stubHostDeclaration: <file name> }` instead of a binary and a
   declaration: the suite writes it as the path of the `stub-host` library it runs and the path of that file in the
-  kit's `test/stub-host/`, so the plan loads `stub-host` a second time under another declaration. The kit ships four:
+  kit's `test/stub-host/`, so the plan loads `stub-host` a second time under another declaration. The kit ships five:
   `library-declares-log.json`, which declares `weivel.log` as `stub_host_log_definition`, a log that keeps no entry;
-  `library-declares-events.json`, which declares that log under `weivel.events`, an id a program withholds; and
+  `library-declares-events.json`, which declares that log under `weivel.events`, an id a program withholds;
+  `library-declares-a-host-only-service.json`, which declares that log under `stub-host.private` as `hostOnly`; and
   `library-declares-a-contract.json`, which declares that log under `stub-host.log`, an id no plugin consumes, and
   publishes a contract under the capability `stub-host.tally`, described by `stub_host_tally_description`. That
   description is `stub_host_tally` of `test/stub-host/stub_host_tally.h`, written by `weivel-describe`, which
@@ -588,6 +589,10 @@ one, always activates. 4294967295 stands for a revision nobody has reached.
   is refused itself for a need nobody meets, so `alpha` is refused in either order;
 - `host/supports/a-plugin-listed-twice-still-provides-what-another-needs`: a second entry of one plugin is refused and
   the first still brings its service;
+- `host/supports/a-plugin-needing-a-host-only-service-is-refused` and
+  `host/supports/a-host-only-service-is-absent-for-a-plugin-wishing-for-it`: the plan loads `stub-host` under
+  `library-declares-a-host-only-service.json`, and `stub-host.private` is there for neither plugin: the one that needs
+  it is refused as if nobody offered it, the one that wishes for it activates and finds none;
 - `host/supports/an-optional-service-nobody-offers-is-absent`: `alpha` consumes `kit.absent` as an option, which nobody
   offers, and activates;
 - `host/supports/a-plugin-needing-a-later-revision-of-its-events-is-refused` and
