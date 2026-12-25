@@ -51,4 +51,7 @@ STUB_HOST_API const char *stub_host_tally_contracts(void);
 /** `library-publishes-the-relay.json`'s: `stub-host.relay` for plugins to provide. */
 STUB_HOST_API const char *stub_host_relay_contracts(void);
 
+/** `library-publishes-two-relays.json`'s: the relay again as `stub-host.relay-also` beside `stub-host.relay`. */
+STUB_HOST_API const char *stub_host_relays_contracts(void);
+
 #endif

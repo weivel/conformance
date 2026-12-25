@@ -339,7 +339,8 @@ ran as a child, or ask the program it runs in process through that interface.
 
   The fourth, `library-publishes-the-relay.json`, declares no service and publishes a contract under the
   capability `stub-host.relay`, `stub_host_relay` of `test/stub-host/stub_host_relay.h`, which `stub-host` implements
-  nowhere either. A plugin whose `relay`
+  nowhere either. No vector names a sixth, `library-publishes-two-relays.json`, which publishes the relay under
+  `stub-host.relay-also` as well: it is there for the languages' own tests. A plugin whose `relay`
   is `provides` provides an implementation of it, and one whose `relay` is `consumes` calls it, as
   [Calls between programs](#calls-between-programs) states.
 

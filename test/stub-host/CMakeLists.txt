@@ -89,3 +89,8 @@ stub_host_text_ends(tally)
 stub_host_text(relay stub-host.relay DEFINITION stub_host_relay PROVIDED_BY_PLUGINS
     HEADERS ${standard_headers}/services.h stub_host_relay.h)
 stub_host_text_ends(relay)
+foreach(id stub-host.relay stub-host.relay-also)
+    stub_host_text(relays ${id} DEFINITION stub_host_relay PROVIDED_BY_PLUGINS
+        HEADERS ${standard_headers}/services.h stub_host_relay.h)
+endforeach()
+stub_host_text_ends(relays)
