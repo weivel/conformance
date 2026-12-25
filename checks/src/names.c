@@ -8,7 +8,6 @@
 
 static const char *const EXEMPT_PATHS[] = {"LICENSE", "repo.json"};
 
-#define BINARY_PROBE_BYTES 8192
 #define COUNT_OF(array) (sizeof(array) / sizeof((array)[0]))
 
 typedef struct {
@@ -40,10 +39,6 @@ static int is_the_words_file(const char *root, const char *relative, const char 
     free(full);
     free(words);
     return same;
-}
-
-static int is_binary(const char *data, size_t size) {
-    return memchr(data, '\0', size < BINARY_PROBE_BYTES ? size : BINARY_PROBE_BYTES) != NULL;
 }
 
 static void blank_nul_bytes(char *data, size_t size) {
@@ -151,7 +146,7 @@ static void scan_file(const char *root, const char *relative, const char *words_
     if (lockfile_is_lockfile(relative)) {
         result->files_read++;
         result->offenders += lockfile_report_words(relative, data, size, words);
-    } else if (is_binary(data, size)) {
+    } else if (tree_is_binary(data, size)) {
         fprintf(stderr, "%s: skipped as binary\n", relative);
     } else if (is_a_copy_of_the_words(data, size, words)) {
         fprintf(stderr, "%s: skipped as a copy of the word list\n", relative);
