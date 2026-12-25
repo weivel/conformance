@@ -7,9 +7,9 @@
 #include "probe.h"
 #include "weivel/wire_engine.h"
 
-#define ENGINE_PROBE_CAPABILITY "probe"
+#define ENGINE_PROBE_CAPABILITY "wire.probe"
 #define ENGINE_PROBE_SCALARS 3u
-#define ENGINE_TAKES_CAPABILITY "takes"
+#define ENGINE_TAKES_CAPABILITY "wire.takes-definition"
 
 /** `scalars` answers each scalar as the standard's own tests do; `reflect` answers the sample it was handed. */
 probe engine_probe_provider(void);
