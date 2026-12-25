@@ -39,13 +39,14 @@ set(standard_headers ${weivel_standard_SOURCE_DIR}/include/weivel)
 set(standard_text ${weivel_standard_SOURCE_DIR}/contracts/recorded.contracts)
 
 # Each declaration beside this file names a text of its own, since a declaration and its text say the same.
-weivel_contract(stub_host_objects weivel.host DEFINITION weivel_standard_host ANSWERED_BY stub_host_definition
+set(serving_the_host DEFINITION weivel_standard_host ANSWERED_BY stub_host_definition
     HEADERS ${standard_headers}/services.h ${standard_headers}/scope.h ${standard_headers}/host.h
     TEXT_OF ${standard_text})
-weivel_contract(stub_host_objects weivel.scope DEFINITION weivel_standard_scopes
-    ANSWERED_BY stub_host_scopes_definition
+set(serving_the_scope DEFINITION weivel_standard_scopes ANSWERED_BY stub_host_scopes_definition
     HEADERS ${standard_headers}/services.h ${standard_headers}/scope.h
     TEXT_OF ${standard_text})
+weivel_contract(stub_host_objects weivel.host ${serving_the_host})
+weivel_contract(stub_host_objects weivel.scope ${serving_the_scope})
 weivel_contract(stub_host_objects stub-host.echo DEFINITION stub_host_echo MADE_AT_RUN_TIME
     HEADERS ${standard_headers}/services.h stub_host_echo.h)
 weivel_carry_contracts(stub_host_objects FUNCTION stub_host_contracts EXPORT STUB_HOST_API INCLUDE stub_host.h)
@@ -74,6 +75,10 @@ function(stub_host_text_ends name)
         EXPORT STUB_HOST_API INCLUDE stub_host.h)
 endfunction()
 
+stub_host_text(unscoped weivel.host ${serving_the_host})
+stub_host_text_ends(unscoped)
+stub_host_text(scope weivel.scope ${serving_the_scope})
+stub_host_text_ends(scope)
 set(serving_the_log DEFINITION weivel_standard_log ANSWERED_BY stub_host_log_definition
     HEADERS ${standard_headers}/services.h)
 stub_host_text(log weivel.log ${serving_the_log})

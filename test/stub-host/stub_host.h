@@ -36,6 +36,12 @@ STUB_HOST_API const void *stub_host_log_definition(void);
 /** `library.json`'s: the host, the scope, and the echo a scope answers, made at run time. */
 STUB_HOST_API const char *stub_host_contracts(void);
 
+/** `library-serves-no-scope.json`'s: the host alone. */
+STUB_HOST_API const char *stub_host_unscoped_contracts(void);
+
+/** `library-serves-the-scope.json`'s: the scope alone. */
+STUB_HOST_API const char *stub_host_scope_contracts(void);
+
 /** `library-declares-log.json`'s: `weivel.log`, answered by stub_host_log_definition. */
 STUB_HOST_API const char *stub_host_log_contracts(void);
 

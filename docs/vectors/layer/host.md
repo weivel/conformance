@@ -326,7 +326,7 @@ ran as a child, or ask the program it runs in process through that interface.
 
   A library of `stubHost`'s `libraries` may be `{ stubHostDeclaration: <file name> }` instead of a binary and a
   declaration: the suite writes it as the path of the `stub-host` library it runs and the path of that file in the
-  kit's `test/stub-host/`, so the plan loads `stub-host` a second time under another declaration. The kit ships five:
+  kit's `test/stub-host/`, so the plan loads `stub-host` a second time under another declaration. Vectors name five:
   `library-declares-log.json`, which declares `weivel.log` as `stub_host_log_definition`, a log that keeps no entry;
   `library-declares-events.json`, which declares that log under `weivel.events`, an id a program withholds;
   `library-declares-a-host-only-service.json`, which declares that log under `stub-host.log` as `hostOnly`; and
@@ -339,8 +339,9 @@ ran as a child, or ask the program it runs in process through that interface.
 
   The fourth, `library-publishes-the-relay.json`, declares no service and publishes a contract under the
   capability `stub-host.relay`, `stub_host_relay` of `test/stub-host/stub_host_relay.h`, which `stub-host` implements
-  nowhere either. No vector names a sixth, `library-publishes-two-relays.json`, which publishes the relay under
-  `stub-host.relay-also` as well: it is there for the languages' own tests. A plugin whose `relay`
+  nowhere either. No vector names the last three, which are there for the languages' own tests:
+  `library-publishes-two-relays.json` publishes the relay under `stub-host.relay-also` as well,
+  `library-serves-no-scope.json` declares `weivel.host` alone and `library-serves-the-scope.json` `weivel.scope` alone. A plugin whose `relay`
   is `provides` provides an implementation of it, and one whose `relay` is `consumes` calls it, as
   [Calls between programs](#calls-between-programs) states.
 

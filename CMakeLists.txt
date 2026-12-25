@@ -63,7 +63,7 @@ conformance_test(stub_host_test stub_host_objects)
 target_compile_definitions(stub_host_test PRIVATE
     _CRT_SECURE_NO_WARNINGS
     STUB_HOST_WORK_DIR="${stub_host_work}")
-foreach(declaration library library-declares-log library-declares-events library-declares-a-host-only-service
+foreach(declaration library library-serves-no-scope library-serves-the-scope library-declares-log library-declares-events library-declares-a-host-only-service
         library-declares-a-contract library-publishes-the-relay library-publishes-two-relays)
     add_test(NAME stub_host_is_what_${declaration}_says
         COMMAND weivel-library check ${PROJECT_SOURCE_DIR}/test/stub-host/${declaration}.json $<TARGET_FILE:stub-host>)

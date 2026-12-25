@@ -1,0 +1,8 @@
+{
+  "importName": "stub-host-scope",
+  "version": "1.0.0",
+  "describedBy": "stub_host_scope_contracts",
+  "services": [
+    { "id": "weivel.scope", "revision": 1, "kind": "definition" }
+  ]
+}
