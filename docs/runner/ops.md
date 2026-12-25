@@ -154,9 +154,9 @@ layer reports blocking, and a nested definition called until the answer that car
 ## `wire`
 
 Asks the standard's codec (`weivel/wire.h`) about one contract of its test library `weivel_standard_wire_probe`
-(`test/wire/probe.h` and `test/wire/kinds.h` of the standard): `probe`, which reaches every kind of bytes the wire
-carries, or `takes_definition`, `answers_definition`, `carries_definition`, `carries_description`, `ninefold` and
-`cancellable`, which carry a definition handed in (and one lent for the call alone, and one through a blocking
+(`test/wire/probe.h` and `test/wire/kinds.h` of the standard), named as the struct is there: `probe`, which reaches every
+kind of bytes the wire carries, or one of the six of `kinds.h`: takes_definition, answers_definition,
+carries_definition, carries_description, ninefold and cancellable, which carry a definition handed in (and one lent for the call alone, and one through a blocking
 operation), one answered, an answer holding one, a definition described beside its description in either order or
 several in a list, a definition of nine operations, whose offered mask spans two bytes, and a definition whose
 description, written by `weivel-describe` from both forms of the `@cancels` tag, carries its cancels: `cancel` copying
@@ -185,8 +185,7 @@ into a contract question:
   null when its direction refuses, `refused` true when either does, and `path` the first refusal's path, staging's
   before unstaging's. Each direction starts from an empty table, since a stage frees what it decoded before it answers.
   A handle and a definition are staged under the id they cross with, and a description under its contract's place in
-  `probe`, `takes_definition`, `answers_definition`, `carries_definition`, `carries_description`, `ninefold`, counted
-  from 1; one of any other contract is refused.
+  that order, `probe` counted as 1 and ninefold as 6; one of any other contract is refused.
 - Given `{ contract }` alone, it makes the contract. Answers `{ refused, path }` likewise, `path` naming the parameter
   (`operations[0].parameters[1]`) or the member (`types[3].members[0]`) that cannot cross.
 - Given `{ contract, fingerprint: true }`, it answers `{ fingerprint }`, the contract's fingerprint as lowercase hex.

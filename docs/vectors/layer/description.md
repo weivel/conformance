@@ -234,8 +234,9 @@ A text of a form the reader does not know is refused, never read as far as it go
 
 ## `description/a-text-the-library-does-not-export-fails-the-load`
 
-A declaration whose `describedBy` names no function of the library, `described_missing_contracts`, refuses the load as
-the caller's mistake.
+A declaration whose `describedBy` names no function of the library, `described_missing_contracts`, refuses the load, as a
+declared bytes function the library lacks does. How a language says that a symbol is missing is its own, so the vector
+does not ask.
 
 ## `description/a-table-without-a-text-fails-the-load`
 

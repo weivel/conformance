@@ -45,7 +45,6 @@
   },
   "then": {
     "loaded": false,
-    "callersMistake": true,
     "got": {
       "equals": [
         false,
