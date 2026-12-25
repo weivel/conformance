@@ -46,6 +46,7 @@ a host meets:
 | `described_broken_definition_contracts` | nothing describes the definition the loan's `counter` names, which the reader refuses |
 | `described_swapped_contracts` | the mirror's contract names the walker's function and the walker's the mirror's, so each table has another size |
 | `described_one_address_contracts` | `described.mirroring` is answered by a second function that answers the mirror's table |
+| `described_misnamed_contracts` | the walker's table comes from `described_walker_defintion`, which the library does not export |
 | `described_cut_off_contracts` | it ends before its last contract, without its last line |
 | `described_newer_contracts` | its first line states form 2 |
 
@@ -57,6 +58,8 @@ only load the library and get its services, and is exempt from `description/bind
 gives: it reads the text through the standard, compares it with the declaration, and compares each table's `size` with
 the text's, and refuses the load when one fails. A layer that binds also compares every struct's size and every member's
 and operation's offset with its own FFI layout and refuses the load on any difference.
+Of several faults every layer tells the same first one, the one the core's order of a load and the order
+`weivel/contracts.h` gives come to first; `refusedAt` witnesses it.
 A reading or a check that answers OUT_OF_MEMORY fails the load as out of memory, never as the caller's mistake.
 
 Its `given` is `{ declaration, holders, steps }`. `declaration` is the library's declaration, as the standard's
@@ -149,8 +152,9 @@ calling thread free.
 
 After the last step the suite reads `loaded`, `callersMistake`, `got`, `sameObject` and `reported` as a
 [`library` vector](library.md) defines them, the object `sameObject` reads being the language's bound object for a
-described definition, which carries the address the definition's symbol answered as a registered definition does. It
-also reads `calls`, one entry per call step in order, for what the operation answered:
+described definition, which carries the address the definition's symbol answered as a registered definition does. For a
+load the standard refused it reads `refusedAt`, the `path` of the standard's refusal, as `services[0].revision` or
+`line 12`, out of what the layer tells its caller. It also reads `calls`, one entry per call step in order, for what the operation answered:
 
 - `{ "status": "ok", "answer": value }`, the answer parameter's value, `answer` left out for an answer of kind NONE;
 - `{ "status": "refused", "detail": text, "fix": text }`, the refusal's two texts;
@@ -212,7 +216,40 @@ A table is held to its contract by its `size`, so one answered under another's n
 The suite builds the vector's `given` through its layer, described by `described_swapped_contracts`, and witnesses what
 `description/a-broken-count-description-fails-the-load` does: the load refused as the caller's mistake, neither service
 registered, nothing reported. A layer that trusts the function a text names binds the mirror's text to the walker's
-functions, and it fails here, C included, since the comparison is every layer's.
+functions, and it fails here, C included, since the comparison is every layer's. `refusedAt` is the first service.
+
+## `description/a-table-function-the-library-does-not-export-fails-the-load`
+
+Finding the function a text names for a table is each host's own work, so a host could take a missing one for a table
+that is NULL, or register the service without one.
+
+The suite builds the vector's `given` through its layer, described by `described_misnamed_contracts`, and witnesses the
+load refused, neither service registered and nothing reported. As for a missing text, how a language says that a symbol
+is missing is its own, so the vector does not ask.
+
+## `description/a-declaration-of-two-faults-is-refused-at-the-first`
+
+An author with two faults is told the same one by every host, or mending what one said leaves the other saying it anew.
+
+The suite builds the vector's `given` through its layer, a declaration whose walker and whose contract both state
+another revision than `described_contracts`, and witnesses the load refused as the caller's mistake, `refusedAt` the
+service, since services come before contracts.
+
+## `description/a-declaration-is-compared-before-its-tables`
+
+The declaration is held to the text before any function the text names is called.
+
+The suite builds the vector's `given` through its layer, a declaration whose contract states another revision, described
+by `described_swapped_contracts`, whose tables have another size too, and witnesses `refusedAt` the contract's revision.
+A layer that asks for the tables first says `services[0]`.
+
+## `description/a-text-is-read-before-the-release-is-looked-up`
+
+The release symbol is looked up once the library's text and tables agree, as the core's order of a load gives it.
+
+The suite builds the vector's `given` through its layer, a declaration naming a release symbol the library does not
+export and the text `described_newer_contracts`, and witnesses the load refused as the caller's mistake at the text's
+first line.
 
 ## `description/two-contracts-answered-by-one-table-fail-the-load`
 
