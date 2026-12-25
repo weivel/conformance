@@ -55,7 +55,4 @@ typedef struct stub_host_tally {
     weivel_status (*last)(void *context, uint64_t *total);
 } stub_host_tally;
 
-/** The tally contract's description, written by weivel-describe. */
-STUB_HOST_API const weivel_standard_description *stub_host_tally_description(void);
-
 #endif

@@ -97,7 +97,8 @@ run.
 against its own host. `weivel-benchmark-cross-process call <endpoint>` reads the secret from
 `WEIVEL_BENCHMARK_CROSS_PROCESS_SECRET` as the servers do, 64 hex digits of 32 bytes, makes a driver, connects to the
 export listening at `endpoint`, retrying for up to 10 seconds, and stands the one provider it lists of the probe, and of
-`takes` beside it when it lists that too; any other provider is refused. It then times `scalars` and, with `takes`, the
+`takes` beside it when it lists that too, under the ids the standard's text gives them, `wire.probe` and
+`wire.takes-definition`; any other provider is refused. It then times `scalars` and, with `takes`, the
 `visit` that calls a C listener back once, exactly as `engine-round-trip-64` and `engine-callback` are timed: 5
 repetitions of 2,000 timed calls after 200 to warm up, under the same 60 second watchdog. It prints `platform`, the
 counts, and `call-round-trip-64` and, with `takes`, `call-callback`, each the fastest repetition's median in

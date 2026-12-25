@@ -1,0 +1,33 @@
+weivel-calls 1
+# Every operation of example.words and what it answers, for whatever language the library was written in.
+
+example.words count {"text": "  to call every   one "} ok {"answer": {"words": 4, "longest": "every", "lengths": [2, 4, 5, 3], "shortest": "to"}}
+example.words count {"text": "another"} ok {"answer": {"words": 1, "longest": "another", "lengths": [7], "shortest": "another"}}
+example.words count {"text": "   "} refused {"refusal": {"detail": "the text holds no word", "fix": "hand in a text with a word"}}
+example.words count {"text": "   ", "refusal": null} refused
+example.words count {"text": null} malformed
+example.words count {"text": "a word", "answer": null} malformed
+
+example.words add {"weights": [{"narrow": 1, "wide": 4294967296, "negative": -5, "real": 0.5, "place": 7, "name": "first"}, {"narrow": 20, "wide": 8589934592, "negative": 3, "real": 0.25, "place": 70, "name": "second"}, {"narrow": 300, "wide": 4, "negative": -4294967296, "real": 8, "place": 700, "name": "third"}]} ok {"sum": {"narrow": 321, "wide": 12884901892, "negative": -4294967298, "real": 8.75, "place": 777, "name": "third"}}
+example.words add {"weights": []} ok {"sum": {"narrow": 0, "name": null}}
+
+example.words raise {"narrow": 7, "wide": 68719476735, "negative": -4294967296, "real": 0.5, "place": 41} ok {"narrow_raised": 8, "wide_raised": 68719476736, "negative_raised": -4294967295, "real_raised": 1.5, "place_raised": 42}
+example.words raise {"narrow": 4294967295, "wide": "18446744073709551615", "negative": "9223372036854775807", "real": "inf", "place": 0} ok {"narrow_raised": 0, "wide_raised": 0, "negative_raised": "-9223372036854775808", "real_raised": "inf", "place_raised": 1}
+
+example.words name_order {"order": "WORDS_ASCENDING"} ok {"name": "ascending"}
+example.words name_order {"order": "WORDS_DESCENDING"} ok {"name": "descending"}
+example.words name_order {"order": 9} none
+
+# These two take and answer the same, so each is called where the other would answer otherwise.
+example.words begins {"text": "one two", "part": "one"} ok {"answer": 1}
+example.words begins {"text": "one two", "part": "two"} ok {"answer": 0}
+example.words ends {"text": "one two", "part": "one"} ok {"answer": 0}
+example.words ends {"text": "one two", "part": "two"} ok {"answer": 1}
+
+example.words letter {"text": "abc", "at": 2} ok {"letter": 99}
+example.words letter {"text": "abc", "at": 3} refused {"refusal": {"detail": "the text ends before that place"}}
+
+example.words tell {"text": "to be  heard", "listener": [{"hear": {"word": "to", "at": 0}}, {"hear": {"word": "be", "at": 1}}, {"hear": {"word": "heard", "at": 2}}, {"finish": {"told": 3}}]} ok {"told": 3}
+example.words tell {"text": "to be  heard", "listener": [{"hear": {"word": "to", "at": 0}}, {"hear": {"word": "be", "at": 1}, "answers": "none"}]} none
+example.words tell {"text": "", "listener": [{"finish": {}}]} ok {"told": 0}
+example.words tell {"text": "to be", "listener": null} malformed

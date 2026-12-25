@@ -59,15 +59,18 @@ target_compile_definitions(corpus_test PRIVATE
 add_subdirectory(test/stub-host stub-host)
 set(stub_host_work ${PROJECT_BINARY_DIR}/stub-host-work)
 file(MAKE_DIRECTORY ${stub_host_work})
-conformance_test(stub_host_test stub_host_objects ${CMAKE_DL_LIBS})
-add_dependencies(stub_host_test stub-host)
+conformance_test(stub_host_test stub_host_objects)
 target_compile_definitions(stub_host_test PRIVATE
     _CRT_SECURE_NO_WARNINGS
-    STUB_HOST_WORK_DIR="${stub_host_work}"
-    STUB_HOST_DECLARATION="${PROJECT_SOURCE_DIR}/test/stub-host/library.json"
-    STUB_HOST_LOG_DECLARATION="${PROJECT_SOURCE_DIR}/test/stub-host/library-declares-log.json"
-    STUB_HOST_CONTRACT_DECLARATION="${PROJECT_SOURCE_DIR}/test/stub-host/library-declares-a-contract.json"
-    STUB_HOST_LIBRARY="$<TARGET_FILE:stub-host>")
+    STUB_HOST_WORK_DIR="${stub_host_work}")
+foreach(declaration library library-serves-no-scope library-serves-the-scope library-declares-log library-declares-events library-declares-a-host-only-service
+        library-declares-a-contract library-publishes-the-relay library-publishes-two-relays)
+    add_test(NAME stub_host_is_what_${declaration}_says
+        COMMAND weivel-library check ${PROJECT_SOURCE_DIR}/test/stub-host/${declaration}.json $<TARGET_FILE:stub-host>)
+endforeach()
+# A program withholds that id whatever is served under it, so a log is, which is no copy of the standard's events.
+set_tests_properties(stub_host_is_what_library-declares-events_says PROPERTIES
+    PASS_REGULAR_EXPRESSION "copy of `weivel.events` is not what the standard describes")
 
 add_test(NAME runner_names_an_unknown_op
     COMMAND weivel-conformance run ${PROJECT_SOURCE_DIR}/test/fixtures/unknown-op)
@@ -84,3 +87,4 @@ set_tests_properties(standard_sits_its_vectors PROPERTIES TIMEOUT 300)
 
 add_subdirectory(checks)
 add_subdirectory(benchmarks)
+add_subdirectory(proof)

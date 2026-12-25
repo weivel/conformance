@@ -469,40 +469,41 @@ static const weivel_json_value *first_function_of(const weivel_json_value *answe
     return weivel_json_array_at(functions, 0);
 }
 
-static void answers_each_function_kind_by_the_name_a_vector_writes(void) {
-    check_text(library_kind_name(WEIVEL_STANDARD_FUNCTION_BYTES), "bytes", "bytes kind");
-    check_text(library_kind_name(WEIVEL_STANDARD_FUNCTION_DEFINITION), "definition", "definition kind");
-    CHECK(library_kind_name(1) == NULL);
-    CHECK(library_kind_name(WEIVEL_STANDARD_FUNCTION_DEFINITION + 1) == NULL);
-}
-
 static void answers_a_read_declaration_service_by_service(void) {
     weivel_json_value *answer = answer_of(
         adapter_library,
-        "{\"declaration\":{\"importName\":\"echo\",\"version\":\"1\",\"services\":["
-        "{\"id\":\"echo\",\"revision\":1,\"functions\":[{\"name\":\"definition\",\"symbol\":\"echo_service_definition\","
-        "\"kind\":\"definition\"}]}]}}");
+        "{\"declaration\":{\"importName\":\"echo\",\"version\":\"1\",\"release\":\"echo_release\","
+        "\"describedBy\":\"echo_contracts\",\"services\":[{\"id\":\"echo\",\"revision\":1,\"kind\":\"definition\"},"
+        "{\"id\":\"bytes\",\"revision\":1,\"functions\":[{\"name\":\"echo\",\"symbol\":\"echo_echo\","
+        "\"kind\":\"bytes\"}]}]}}");
+    const weivel_json_value *table = weivel_json_array_at(weivel_json_object_get(answer, "services"), 0);
     CHECK(flag_at(answer, "read") == 1);
-    CHECK(is_null_at(answer, "release"));
+    check_text(text_at(answer, "release"), "echo_release", "read release");
+    check_text(text_at(answer, "describedBy"), "echo_contracts", "read describedBy");
     CHECK(is_null_at(answer, "path"));
     CHECK(is_null_at(answer, "refusal"));
-    check_text(text_at(first_function_of(answer, 0), "kind"), "definition", "read kind");
-    check_text(text_at(first_function_of(answer, 0), "symbol"), "echo_service_definition", "read symbol");
+    check_text(text_at(table, "kind"), "definition", "a table's kind");
+    CHECK(weivel_json_object_get(table, "functions") == NULL);
+    check_text(text_at(first_function_of(answer, 1), "kind"), "bytes", "read kind");
+    check_text(text_at(first_function_of(answer, 1), "symbol"), "echo_echo", "read symbol");
     weivel_json_free(answer);
 }
 
-static void answers_the_contracts_a_declaration_publishes(void) {
+static void answers_the_contracts_a_declaration_lists(void) {
     weivel_json_value *answer =
-        answer_of(adapter_library, "{\"declaration\":{\"importName\":\"echo\",\"version\":\"1\",\"contracts\":["
-                                   "{\"capability\":\"echo.provider\",\"revision\":1,"
-                                   "\"description\":\"echo_provider_description\"}]}}");
+        answer_of(adapter_library, "{\"declaration\":{\"importName\":\"echo\",\"version\":\"1\","
+                                   "\"describedBy\":\"echo_contracts\",\"contracts\":["
+                                   "{\"capability\":\"echo.provider\",\"revision\":1}],\"madeAtRunTime\":["
+                                   "{\"id\":\"echo.scope\",\"revision\":2}]}}");
     const weivel_json_value *contracts = weivel_json_object_get(answer, "contracts");
+    const weivel_json_value *made = weivel_json_object_get(answer, "madeAtRunTime");
     CHECK(flag_at(answer, "read") == 1);
+    CHECK(is_null_at(answer, "release"));
     CHECK(weivel_json_array_length(weivel_json_object_get(answer, "services")) == 0);
-    CHECK(weivel_json_array_length(contracts) == 1);
+    CHECK(weivel_json_array_length(contracts) == 1 && weivel_json_array_length(made) == 1);
     check_text(text_at(weivel_json_array_at(contracts, 0), "capability"), "echo.provider", "read capability");
-    check_text(text_at(weivel_json_array_at(contracts, 0), "description"), "echo_provider_description",
-               "read contract description");
+    check_text(text_at(weivel_json_array_at(made, 0), "id"), "echo.scope", "read id");
+    CHECK(number_at(weivel_json_array_at(made, 0), "revision") == 2);
     weivel_json_free(answer);
 }
 
@@ -646,10 +647,9 @@ int main(void) {
     hands_the_validator_a_string_with_an_escaped_newline_intact();
     answers_whether_a_value_is_an_identity();
     answers_how_two_identities_order();
-    answers_each_function_kind_by_the_name_a_vector_writes();
     answers_a_read_declaration_service_by_service();
     answers_a_refused_declaration_by_its_path();
-    answers_the_contracts_a_declaration_publishes();
+    answers_the_contracts_a_declaration_lists();
     answers_nothing_for_a_library_without_a_declaration();
     answers_a_contract_that_crosses_as_not_refused();
     answers_bytes_a_decode_reads_as_not_refused();

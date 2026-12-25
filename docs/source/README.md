@@ -4,6 +4,7 @@ The repo root of the conformance kit: one CMake project in C11 that builds the r
 - [CMakeLists.txt](../../CMakeLists.txt) - the project: the sibling checkouts it requires, the strict warnings, the runner's unit tests and the two corpus runs
 - [benchmarks/](benchmarks/) - the core control call benchmark program and every budget file
 - [checks/](checks/) - the five drift check programs, their lists, and the tests that hold the kit, the core and the lists to them
+- [proof/](proof/) - one small library in several languages from one text, and the program that judges each
 - [runner/](runner/) - `weivel-conformance`: the corpus loader, the matcher, the report and one adapter per op
 - [test/](test/) - the kit's own tests, the fixtures they plant, and the stub provider `stub-host`
 <!-- end generated -->

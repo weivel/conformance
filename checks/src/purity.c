@@ -5,12 +5,18 @@
 #include "languages.h"
 #include "tree.h"
 
-static const char *const COMMON_EXTENSIONS[] = {".md", ".txt"};
+static const char *const COMMON_EXTENSIONS[] = {".md", ".txt", ".contracts", ".calls"};
 static const char *const COMMON_NAMES[] = {".gitignore", ".gitattributes", "LICENSE", "MODULES", "repo.json"};
 /** The docs standard's version file, which a repository docs tree holds at exactly this path. */
 static const char *const COMMON_PATHS[] = {"docs/VERSION"};
 static const char *const NATIVE_LANGUAGE = "c";
 static const char *const NATIVE_DATA_EXTENSION = ".json";
+/**
+ * Where the kit proves that a library may be written in any language, so in a folder there a text file of any may
+ * stand. What a compiler made of it may not: nobody can read what is in it.
+ */
+static const char *const ANY_LANGUAGE_ROLE = "kit";
+static const char *const ANY_LANGUAGE_FOLDER = "proof/";
 static const char *const NATIVE_ROLES[] = {"c", "core", "kit", "standard"};
 
 #define COUNT_OF(array) (sizeof(array) / sizeof((array)[0]))
@@ -111,6 +117,23 @@ static int is_common(const char *path) {
     return 0;
 }
 
+static int is_text(const char *root, const char *path) {
+    char *full = tree_join(root, path);
+    char *data = NULL;
+    size_t size = 0;
+    int is_read = full != NULL && tree_read_file(full, &data, &size);
+    int is_so = is_read && !tree_is_binary(data, size);
+    free(data);
+    free(full);
+    return is_so;
+}
+
+static int is_in_any_language(const char *root, const char *path, const char *role) {
+    size_t length = strlen(ANY_LANGUAGE_FOLDER);
+    return strcmp(role, ANY_LANGUAGE_ROLE) == 0 && strncmp(path, ANY_LANGUAGE_FOLDER, length) == 0 &&
+           strchr(path + length, '/') != NULL && is_text(root, path);
+}
+
 static int is_native_role(const char *role) {
     size_t at;
     for (at = 0; at < COUNT_OF(NATIVE_ROLES); at++) {
@@ -137,13 +160,13 @@ static int is_native(const char *path, const language_rules *native_language,
     return is_language_file(native_language, path) || has_suffix(name, NATIVE_DATA_EXTENSION);
 }
 
-static int report_offenders(const text_list *files, int native, const language_rules *rules,
+static int report_offenders(const char *root, const text_list *files, int native, const language_rules *rules,
                             const language_rules *other_languages, const char *role) {
     size_t at;
     int offenders = 0;
     for (at = 0; at < files->count; at++) {
         const char *path = files->items[at];
-        int allowed = is_common(path) ||
+        int allowed = is_common(path) || is_in_any_language(root, path, role) ||
                       (native ? is_native(path, rules, other_languages) : is_language_file(rules, path));
         if (!allowed) {
             fprintf(stderr, "%s: not allowed in a repository with role '%s'\n", path, role);
@@ -212,7 +235,7 @@ int main(int argument_count, char **arguments) {
         offenders = -1;
         text_list_free(&files);
     } else {
-        offenders = report_offenders(&files, native, &rules, &other_languages, role);
+        offenders = report_offenders(root, &files, native, &rules, &other_languages, role);
         if (offenders == 0) {
             printf("weivel-purity: %zu files, all allowed for role '%s'\n", files.count, role);
         }

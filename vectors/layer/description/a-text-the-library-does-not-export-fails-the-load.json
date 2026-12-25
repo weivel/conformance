@@ -1,0 +1,58 @@
+{
+  "id": "description/a-text-the-library-does-not-export-fails-the-load",
+  "op": "description",
+  "covers": "12.6",
+  "given": {
+    "declaration": {
+      "importName": "described",
+      "version": "1.0.0",
+      "describedBy": "described_missing_contracts",
+      "services": [
+        {
+          "id": "described-mirror",
+          "revision": 1,
+          "kind": "definition"
+        },
+        {
+          "id": "described-walker",
+          "revision": 1,
+          "kind": "definition"
+        }
+      ],
+      "contracts": [
+        {
+          "capability": "described.mirroring",
+          "revision": 1
+        }
+      ]
+    },
+    "holders": [
+      "agenda"
+    ],
+    "steps": [
+      {
+        "load": true
+      },
+      {
+        "holder": "agenda",
+        "get": "described-mirror"
+      },
+      {
+        "holder": "agenda",
+        "get": "described-walker"
+      }
+    ]
+  },
+  "then": {
+    "loaded": false,
+    "got": {
+      "equals": [
+        false,
+        false
+      ]
+    },
+    "reported": {
+      "equals": []
+    }
+  }
+}

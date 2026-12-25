@@ -24,7 +24,7 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
 endif()
 
 add_library(stub_host_objects OBJECT
-    answers.c host.c lock.c record.c run_file.c scope.c values.c)
+    answers.c echo_description.c host.c lock.c record.c run_file.c scope.c values.c)
 target_link_libraries(stub_host_objects PUBLIC weivel_standard)
 target_include_directories(stub_host_objects PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_definitions(stub_host_objects PUBLIC STUB_HOST_BUILDING PRIVATE _CRT_SECURE_NO_WARNINGS)
@@ -35,34 +35,67 @@ if(NOT WIN32)
     target_link_libraries(stub_host_objects PUBLIC Threads::Threads m)
 endif()
 
-weivel_describe(stub_host_objects
-    HEADERS ${weivel_standard_SOURCE_DIR}/include/weivel/services.h stub_host_echo.h
-    PREFIX stub_host_described_echo_
-    SERVICE stub_host_echo SYMBOL stub_host_echo_description)
+set(standard_headers ${weivel_standard_SOURCE_DIR}/include/weivel)
+set(standard_text ${weivel_standard_SOURCE_DIR}/contracts/recorded.contracts)
+
+# Each declaration beside this file names a text of its own, since a declaration and its text say the same.
+set(serving_the_host DEFINITION weivel_standard_host ANSWERED_BY stub_host_definition
+    HEADERS ${standard_headers}/services.h ${standard_headers}/scope.h ${standard_headers}/host.h
+    TEXT_OF ${standard_text})
+set(serving_the_scope DEFINITION weivel_standard_scopes ANSWERED_BY stub_host_scopes_definition
+    HEADERS ${standard_headers}/services.h ${standard_headers}/scope.h
+    TEXT_OF ${standard_text})
+weivel_contract(stub_host_objects weivel.host ${serving_the_host})
+weivel_contract(stub_host_objects weivel.scope ${serving_the_scope})
+weivel_contract(stub_host_objects stub-host.echo DEFINITION stub_host_echo MADE_AT_RUN_TIME
+    HEADERS ${standard_headers}/services.h stub_host_echo.h)
+weivel_carry_contracts(stub_host_objects FUNCTION stub_host_contracts EXPORT STUB_HOST_API INCLUDE stub_host.h)
 
 add_library(stub-host SHARED)
 target_link_libraries(stub-host PRIVATE stub_host_objects)
-set(stub_host_standard_headers ${weivel_standard_SOURCE_DIR}/include/weivel)
-weivel_describe(stub-host
-    HEADERS ${stub_host_standard_headers}/services.h ${stub_host_standard_headers}/scope.h
-        ${stub_host_standard_headers}/host.h ${stub_host_standard_headers}/descriptions.h stub_host.h
-    PREFIX stub_host_served_
-    EXPORT STUB_HOST_API
-    SERVICE weivel_standard_host SYMBOL stub_host_description ANSWERED_BY stub_host_definition
-    SERVICE weivel_standard_scopes SYMBOL stub_host_scopes_description ANSWERED_BY stub_host_scopes_definition
-    DESCRIBED_ELSEWHERE weivel_standard_config weivel_standard_secrets weivel_standard_paths weivel_standard_log)
-weivel_describe(stub-host
-    HEADERS ${stub_host_standard_headers}/services.h stub_host.h
-    PREFIX stub_host_served_log_
-    EXPORT STUB_HOST_API
-    SERVICE weivel_standard_log SYMBOL stub_host_log_description ANSWERED_BY stub_host_log_definition)
-weivel_describe(stub-host
-    HEADERS ${stub_host_standard_headers}/services.h stub_host_tally.h
-    PREFIX stub_host_described_
-    EXPORT STUB_HOST_API
-    SERVICE stub_host_tally SYMBOL stub_host_tally_description)
-weivel_describe(stub-host
-    HEADERS ${stub_host_standard_headers}/services.h stub_host_relay.h
-    PREFIX stub_host_described_relay_
-    EXPORT STUB_HOST_API
-    SERVICE stub_host_relay SYMBOL stub_host_relay_description)
+if(UNIX AND NOT APPLE)
+    target_link_options(stub-host PRIVATE LINKER:--exclude-libs,ALL)
+endif()
+
+# stub_host_text(<name> <id> <weivel_contract's arguments after the id>...) begins the text stub_host_<name>_contracts.
+function(stub_host_text name)
+    set(target stub_host_${name}_text)
+    if(NOT TARGET ${target})
+        add_library(${target} OBJECT)
+        target_include_directories(${target} PRIVATE $<TARGET_PROPERTY:weivel_standard,INTERFACE_INCLUDE_DIRECTORIES>)
+        target_compile_definitions(${target} PRIVATE STUB_HOST_BUILDING)
+        set_target_properties(${target} PROPERTIES POSITION_INDEPENDENT_CODE ON C_VISIBILITY_PRESET hidden)
+        target_sources(stub-host PRIVATE $<TARGET_OBJECTS:${target}>)
+    endif()
+    weivel_contract(${target} ${ARGN})
+endfunction()
+
+function(stub_host_text_ends name)
+    weivel_carry_contracts(stub_host_${name}_text FUNCTION stub_host_${name}_contracts
+        EXPORT STUB_HOST_API INCLUDE stub_host.h)
+endfunction()
+
+stub_host_text(unscoped weivel.host ${serving_the_host})
+stub_host_text_ends(unscoped)
+stub_host_text(scope weivel.scope ${serving_the_scope})
+stub_host_text_ends(scope)
+set(serving_the_log DEFINITION weivel_standard_log ANSWERED_BY stub_host_log_definition
+    HEADERS ${standard_headers}/services.h)
+stub_host_text(log weivel.log ${serving_the_log})
+stub_host_text_ends(log)
+stub_host_text(events weivel.events ${serving_the_log})
+stub_host_text_ends(events)
+stub_host_text(private stub-host.log ${serving_the_log})
+stub_host_text_ends(private)
+stub_host_text(tally stub-host.log ${serving_the_log})
+stub_host_text(tally stub-host.tally DEFINITION stub_host_tally PROVIDED_BY_PLUGINS
+    HEADERS ${standard_headers}/services.h stub_host_tally.h)
+stub_host_text_ends(tally)
+stub_host_text(relay stub-host.relay DEFINITION stub_host_relay PROVIDED_BY_PLUGINS
+    HEADERS ${standard_headers}/services.h stub_host_relay.h)
+stub_host_text_ends(relay)
+foreach(id stub-host.relay stub-host.relay-also)
+    stub_host_text(relays ${id} DEFINITION stub_host_relay PROVIDED_BY_PLUGINS
+        HEADERS ${standard_headers}/services.h stub_host_relay.h)
+endforeach()
+stub_host_text_ends(relays)

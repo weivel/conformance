@@ -9,8 +9,6 @@
  * appended to `record.txt` in that directory, as `docs/vectors/layer/host.md` defines both. It is a test library only.
  */
 
-#include "weivel/description.h"
-
 #if defined(_WIN32)
 #if defined(STUB_HOST_BUILDING)
 #define STUB_HOST_API __declspec(dllexport)
@@ -28,24 +26,38 @@ STUB_HOST_API const void *stub_host_definition(void);
 STUB_HOST_API const void *stub_host_scopes_definition(void);
 
 /**
- * The description of weivel_standard_host, written by weivel-describe from the standard's header and naming
- * stub_host_definition, since a description names the one function answering the definition it describes.
- */
-STUB_HOST_API const weivel_standard_description *stub_host_description(void);
-
-/**
- * The description of weivel_standard_scopes, written by weivel-describe, naming stub_host_scopes_definition and
- * nesting the standard's config, secrets, paths and log descriptions.
- */
-STUB_HOST_API const weivel_standard_description *stub_host_scopes_description(void);
-
-/**
  * A weivel_standard_log that keeps no entry, which `library-declares-log.json` declares under `weivel.log`: a plan
  * library declaring a standard id beside the scope, as `weivel/host.h` says makes a scope answering it unofferable.
  */
 STUB_HOST_API const void *stub_host_log_definition(void);
 
-/** The description of weivel_standard_log, written by weivel-describe, naming stub_host_log_definition. */
-STUB_HOST_API const weivel_standard_description *stub_host_log_description(void);
+/* The texts, one for each declaration beside this header, written by weivel-describe. */
+
+/** `library.json`'s: the host, the scope, and the echo a scope answers, made at run time. */
+STUB_HOST_API const char *stub_host_contracts(void);
+
+/** `library-serves-no-scope.json`'s: the host alone. */
+STUB_HOST_API const char *stub_host_unscoped_contracts(void);
+
+/** `library-serves-the-scope.json`'s: the scope alone. */
+STUB_HOST_API const char *stub_host_scope_contracts(void);
+
+/** `library-declares-log.json`'s: `weivel.log`, answered by stub_host_log_definition. */
+STUB_HOST_API const char *stub_host_log_contracts(void);
+
+/** `library-declares-events.json`'s: `weivel.events`, answered by stub_host_log_definition too. */
+STUB_HOST_API const char *stub_host_events_contracts(void);
+
+/** `library-declares-a-host-only-service.json`'s: `stub-host.log`. */
+STUB_HOST_API const char *stub_host_private_contracts(void);
+
+/** `library-declares-a-contract.json`'s: `stub-host.log`, and `stub-host.tally` for plugins to provide. */
+STUB_HOST_API const char *stub_host_tally_contracts(void);
+
+/** `library-publishes-the-relay.json`'s: `stub-host.relay` for plugins to provide. */
+STUB_HOST_API const char *stub_host_relay_contracts(void);
+
+/** `library-publishes-two-relays.json`'s: the relay again as `stub-host.relay-also` beside `stub-host.relay`. */
+STUB_HOST_API const char *stub_host_relays_contracts(void);
 
 #endif

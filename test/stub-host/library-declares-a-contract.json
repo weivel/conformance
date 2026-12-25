@@ -1,13 +1,9 @@
 {
   "importName": "stub-host-tally",
   "version": "1.0.0",
+  "describedBy": "stub_host_tally_contracts",
   "services": [
-    {
-      "id": "stub-host.log",
-      "revision": 1,
-      "description": "stub_host_log_description",
-      "functions": [{ "name": "definition", "symbol": "stub_host_log_definition", "kind": "definition" }]
-    }
+    { "id": "stub-host.log", "revision": 1, "kind": "definition" }
   ],
-  "contracts": [{ "capability": "stub-host.tally", "revision": 2, "description": "stub_host_tally_description" }]
+  "contracts": [{ "capability": "stub-host.tally", "revision": 2 }]
 }

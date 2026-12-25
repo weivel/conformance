@@ -7,6 +7,7 @@
       "importName": "echo",
       "version": "0.2.0",
       "release": "echo_release",
+      "describedBy": "echo_null_contracts",
       "services": [
         {
           "id": "echo-bytes",
@@ -22,13 +23,7 @@
         {
           "id": "echo",
           "revision": 1,
-          "functions": [
-            {
-              "name": "definition",
-              "symbol": "echo_null_definition",
-              "kind": "definition"
-            }
-          ]
+          "kind": "definition"
         }
       ]
     },

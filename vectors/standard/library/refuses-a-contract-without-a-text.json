@@ -1,0 +1,24 @@
+{
+  "id": "library/refuses-a-contract-without-a-text",
+  "op": "library",
+  "covers": "12.6",
+  "given": {
+    "declaration": {
+      "importName": "echo",
+      "version": "0.2.0",
+      "contracts": [
+        {
+          "capability": "echo.provider",
+          "revision": 1
+        }
+      ]
+    }
+  },
+  "then": {
+    "read": false,
+    "path": "describedBy",
+    "refusal": {
+      "code": "missing_field"
+    }
+  }
+}

@@ -31,13 +31,25 @@ jobs:
       # The core gate tests read the built core, whose sanitizer imports it rightly refuses (see docs/checks.md).
       cmake_test: 'ctest --test-dir build --output-on-failure -C Debug -E "^core_(gate_|reads_nothing_of_the_world$)"'
 
+  # The same library in every language of proof/, each built by its own toolchain, Zig without a C compiler on the path
+  # and Rust on Windows as well.
+  proof:
+    uses: naula/workflows/.github/workflows/test.yml@main
+    with:
+      toolchains: cmake
+      runners: '["ubuntu-latest","windows-latest","macos-latest","macos-15-intel"]'
+      cmake_version: '4.4.4'
+      cmake_configure: '-S . -B build "-DPROOF_LANGUAGES=c;rust;zig"'
+      cmake_build: '--build build --config Debug --target proof_check proof_libraries weivel-describe weivel-library'
+      cmake_test: 'ctest --test-dir build --output-on-failure -C Debug -R "^proof_"'
+
   neutral:
     uses: intisy/workflows/.github/workflows/neutral-core.yml@8d541b061de56d8065952f8b975f619a4eec4ee1
     with:
       commit: 8d541b061de56d8065952f8b975f619a4eec4ee1
 
   promote:
-    needs: [test, sanitizers, neutral]
+    needs: [test, sanitizers, proof, neutral]
     uses: intisy/workflows/.github/workflows/promote.yml@main
     with:
       neutral: true

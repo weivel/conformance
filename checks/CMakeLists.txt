@@ -35,6 +35,12 @@ set(checks_test_scenarios
     purity_refuses_an_unknown_role
     purity_accepts_a_c_layer_and_rejects_a_typescript_file_in_it
     purity_refuses_a_native_role_when_the_list_names_no_native_language
+    purity_lets_any_language_stand_in_the_proof_folder_of_the_kit
+    purity_rejects_a_rust_file_beside_the_proof_folder
+    purity_rejects_another_language_directly_in_the_proof_folder
+    purity_rejects_a_built_file_in_a_folder_of_the_proof
+    purity_opens_no_proof_folder_in_another_role
+    purity_accepts_a_text_of_contracts_in_every_role
     names_rejects_a_forbidden_name_in_a_c_layer
     names_rejects_a_header_and_prose_but_not_tool_state
     names_accepts_a_clean_tree

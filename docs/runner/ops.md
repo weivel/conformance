@@ -119,13 +119,15 @@ compares bytewise.
 ## `library`
 
 Given `{ declaration }`, a C library's declaration. The adapter re-serialises it, as `validate` does its manifest, and
-hands it to the standard's reader. Answers `{ read, release, services, path, refusal }`:
+hands it to the standard's reader. Answers `{ read, release, describedBy, services, contracts, madeAtRunTime, path,
+refusal }`:
 
-- `read` is true when the reader accepted the declaration. `release` and `services` are answered only then:
-  `release` is the declared release symbol, null when the declaration names none, and `services` lists
-  `[{ id, revision, hostOnly?, functions: [{ name, symbol, kind }], description? }]` in the declaration's order, `kind` being `"bytes"` or
-  `"definition"`, read off the standard's constants by value, or the number for one the kit does not name, and
-  `description` the symbol the service declares for its definition's description, answered only when it declares one.
+- `read` is true when the reader accepted the declaration. Everything but `path` and `refusal` is answered only then:
+  `release` is the declared release symbol and `describedBy` the function answering the library's text, each null when
+  the declaration names none. `services` lists `[{ id, revision, hostOnly?, kind | functions }]` in the declaration's
+  order: `kind` is `"definition"` for a service of a table, and any other has its `functions: [{ name, symbol, kind }]`,
+  whose `kind` is `"bytes"`, or the number for one the kit does not name. `contracts` lists
+  `[{ capability, revision }]` and `madeAtRunTime` `[{ id, revision }]`.
 - `path` is the refused field as the reader names it (`services[0].functions[1]`, `release`), null when read, and
   `refusal` is the standard's refusal as for `validate`, or null.
 
@@ -134,30 +136,27 @@ A service's `id` is lowercase words joined by single hyphens or dots, so a libra
 `importName` follows the same rule and, as a plugin's does, refuses a Windows device name with or without a dot after
 it (`con`, `nul`, `com1.x`), at the `importName` as `invalid_value`.
 
-A definition is its service's only function, and only a library declaring a bytes function needs a release: the
-reader refuses a definition beside another function at the function that brings the two together, as
-`conflicting_field`, a `context` on a definition at that `context`, as `conflicting_field` too, since a definition
-carries its context inside its own struct, and a declaration with a bytes function and no release at `release`, as
-`missing_field`. A third kind is refused at its `kind`, so naming a second kind opened no others. A `description` is a
-C identifier, refused at it as `wrong_type` when it is not a string and `invalid_value` when it is empty, and only a
-definition is described, so one beside a bytes function is refused there as `conflicting_field`. Every service and
-every contract states a `revision`, a whole number from 1, refused at it as `missing_field` or `invalid_value`.
+A service of a table states its kind and lists no functions, which are refused beside it as `conflicting_field`; a
+function is a bytes function, and another kind is refused at its `kind`. Only a library declaring a bytes function needs
+a `release`, refused as `missing_field` without one. `describedBy` is a C identifier, required as soon as a table or a
+contract is listed and refused in a library of bytes functions alone. A `description` anywhere is refused as
+`conflicting_field`, and an id that stands in two lists as `duplicate` at the later one. Every service and every contract
+states a `revision`, a whole number from 1, refused at it as `missing_field` or `invalid_value`.
 
 The same op under `vectors/layer/library/` loads a declaration through a language's host, and is witnessed as
-[the layer `library` vectors](../vectors/layer/library.md) say. A declaration whose services declare their
-`description` is loaded through a language's host by the layer op `description`, under `vectors/layer/description/`,
-on the standard's `described` test library: every layer checks its descriptions at the load, and a layer that binds
-descriptions also calls it through what they say, as [the layer `description` vectors](../vectors/layer/description.md)
-state. A description may mark operations `blocking` and describe the
-definitions its answers carry, and those vectors read two facts beyond a call's answer: the operations a layer reports
-blocking, and a nested definition called until the answer that carried it is released.
+[the layer `library` vectors](../vectors/layer/library.md) say. The layer op `description`, under
+`vectors/layer/description/`, loads the standard's `described` test library: every layer holds a library to its text at
+the load, and a layer that binds descriptions also calls it through what they say, as
+[the layer `description` vectors](../vectors/layer/description.md) state. A text may mark operations as blocking and
+describe the definitions its answers carry, and those vectors read two facts beyond a call's answer: the operations a
+layer reports blocking, and a nested definition called until the answer that carried it is released.
 
 ## `wire`
 
 Asks the standard's codec (`weivel/wire.h`) about one contract of its test library `weivel_standard_wire_probe`
-(`test/wire/probe.h` and `test/wire/kinds.h` of the standard): `probe`, which reaches every kind of bytes the wire
-carries, or `takes_definition`, `answers_definition`, `carries_definition`, `carries_description`, `ninefold` and
-`cancellable`, which carry a definition handed in (and one lent for the call alone, and one through a blocking
+(`test/wire/probe.h` and `test/wire/kinds.h` of the standard), named as the struct is there: `probe`, which reaches every
+kind of bytes the wire carries, or one of the six of `kinds.h`: takes_definition, answers_definition,
+carries_definition, carries_description, ninefold and cancellable, which carry a definition handed in (and one lent for the call alone, and one through a blocking
 operation), one answered, an answer holding one, a definition described beside its description in either order or
 several in a list, a definition of nine operations, whose offered mask spans two bytes, and a definition whose
 description, written by `weivel-describe` from both forms of the `@cancels` tag, carries its cancels: `cancel` copying
@@ -186,8 +185,7 @@ into a contract question:
   null when its direction refuses, `refused` true when either does, and `path` the first refusal's path, staging's
   before unstaging's. Each direction starts from an empty table, since a stage frees what it decoded before it answers.
   A handle and a definition are staged under the id they cross with, and a description under its contract's place in
-  `probe`, `takes_definition`, `answers_definition`, `carries_definition`, `carries_description`, `ninefold`, counted
-  from 1; one of any other contract is refused.
+  that order, `probe` counted as 1 and ninefold as 6; one of any other contract is refused.
 - Given `{ contract }` alone, it makes the contract. Answers `{ refused, path }` likewise, `path` naming the parameter
   (`operations[0].parameters[1]`) or the member (`types[3].members[0]`) that cannot cross.
 - Given `{ contract, fingerprint: true }`, it answers `{ fingerprint }`, the contract's fingerprint as lowercase hex.

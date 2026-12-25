@@ -1,0 +1,60 @@
+{
+  "id": "description/a-declaration-is-compared-before-its-tables",
+  "op": "description",
+  "covers": "12.6",
+  "given": {
+    "declaration": {
+      "importName": "described",
+      "version": "1.0.0",
+      "describedBy": "described_swapped_contracts",
+      "services": [
+        {
+          "id": "described-mirror",
+          "revision": 1,
+          "kind": "definition"
+        },
+        {
+          "id": "described-walker",
+          "revision": 1,
+          "kind": "definition"
+        }
+      ],
+      "contracts": [
+        {
+          "capability": "described.mirroring",
+          "revision": 9
+        }
+      ]
+    },
+    "holders": [
+      "agenda"
+    ],
+    "steps": [
+      {
+        "load": true
+      },
+      {
+        "holder": "agenda",
+        "get": "described-mirror"
+      },
+      {
+        "holder": "agenda",
+        "get": "described-walker"
+      }
+    ]
+  },
+  "then": {
+    "loaded": false,
+    "callersMistake": true,
+    "refusedAt": "contracts[0].revision",
+    "got": {
+      "equals": [
+        false,
+        false
+      ]
+    },
+    "reported": {
+      "equals": []
+    }
+  }
+}

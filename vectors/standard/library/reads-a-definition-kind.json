@@ -7,17 +7,12 @@
       "importName": "echo",
       "version": "0.2.0",
       "release": "echo_release",
+      "describedBy": "echo_contracts",
       "services": [
         {
           "id": "echo",
           "revision": 1,
-          "functions": [
-            {
-              "name": "definition",
-              "symbol": "echo_service_definition",
-              "kind": "definition"
-            }
-          ]
+          "kind": "definition"
         }
       ]
     }
@@ -25,18 +20,13 @@
   "then": {
     "read": true,
     "release": "echo_release",
+    "describedBy": "echo_contracts",
     "services": {
       "equals": [
         {
           "id": "echo",
           "revision": 1,
-          "functions": [
-            {
-              "name": "definition",
-              "symbol": "echo_service_definition",
-              "kind": "definition"
-            }
-          ]
+          "kind": "definition"
         }
       ]
     },

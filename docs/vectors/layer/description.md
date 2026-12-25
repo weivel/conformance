@@ -2,11 +2,11 @@
 
 ## The `description` op in a layer
 
-A `description` vector loads a C library whose definitions declare a description (`weivel/description.h` of the
+A `description` vector loads a library through the text it carries its contracts in (`weivel/contracts.h` of the
 standard), through the layer's host. Its op is named after its directory, as every layer op is; it is not the `library`
 op with more steps because its library, its steps and its answers are all different: a `library` vector loads the
-core's `echo` and calls it by its hand-written header, and a `description` vector loads the standard's `described` and
-reaches it only through what its description says.
+standard's `echo` and calls it by its hand-written header, and a `description` vector loads the standard's `described`
+and reaches it only through what its text says.
 
 Its library is the standard's test library `described` (`test/described/described.h` of the standard), the target
 `weivel_standard_described` of the standard the language pins. A suite builds it from its standard sibling as it builds
@@ -14,8 +14,7 @@ Its library is the standard's test library `described` (`test/described/describe
 adds its tests, with `-DWEIVEL_CORE_SOURCE_DIR` set to its core sibling, builds that one target, and loads
 `weivel_standard_described.dll`, `libweivel_standard_described.so` or `libweivel_standard_described.dylib` from the
 build's `bin` directory, under `bin/<configuration>` for a multi-configuration generator. A layer that adds the
-standard to its own build may define the target itself from the same two sources and the same `weivel_describe` call,
-as weivel/c does. The library has two definition services:
+standard to its own build may add `test/described` of the standard to it, which defines the target, as weivel/c does. The library has two definition services:
 
 - `described-mirror`, the `described_mirror` definition: `reflect` answers a deep copy of a `described_sample`, a struct
   holding a member of every kind; `tree` answers a value tree built from a sample; `find` answers a text the library
@@ -34,28 +33,37 @@ as weivel/c does. The library has two definition services:
   `definitions`, so an answer carries a definition.
 
 Every refusal it answers carries the detail `described refused on purpose` and the fix `pass anything but "refuse"`.
-The binary also exports three broken descriptions of the walker: `described_broken_count_description`, which the
-standard's `weivel_standard_description_check` refuses, `described_broken_definition_description`, which the check
-refuses at the loan's `counter` because the description holds no nested description for the definition it names, and
-`described_broken_offset_description`, which the check passes while its `described_visit.skip` offset disagrees with the
-struct's real layout, so only a layer that lays the struct out itself can see it. It exports
-`described_mirror_without_halve_definition` too, a mirror holding NULL for `halve` and every other operation the
-mirror's own, described by `described_mirror_without_halve_description`, written from the same struct as the mirror's.
-Each description a service declares names the function answering its definition in `answered_by`, so the mirror's,
-the walker's and the mirror without `halve`'s each describe their own definition and no other.
+It also publishes a contract for plugins to provide, `described.mirroring`, the mirror's struct once more.
+
+Its text is `described_contracts`. The binary also exports that text with one change each, so `describedBy` chooses what
+a host meets:
+
+| function | the change |
+|---|---|
+| `described_without_halve_contracts` | the mirror's table is `described_mirror_without_halve_definition`'s, holding NULL for `halve` |
+| `described_published_contracts` | `described.mirroring` alone |
+| `described_broken_count_contracts` | `described_visit.steps` is counted by a member it does not have, which the reader refuses |
+| `described_broken_definition_contracts` | nothing describes the definition the loan's `counter` names, which the reader refuses |
+| `described_swapped_contracts` | the mirror's contract names the walker's function and the walker's the mirror's, so each table has another size |
+| `described_one_address_contracts` | `described.mirroring` is answered by a second function that answers the mirror's table |
+| `described_misnamed_contracts` | the walker's table comes from `described_walker_defintion`, which the library does not export |
+| `described_cut_off_contracts` | it ends before its last contract, without its last line |
+| `described_newer_contracts` | its first line states form 2 |
 
 **Which layers witness what.** A layer that binds descriptions, building its language's view of a definition from
 its description as `weivel/typescript` and `weivel/java` do, witnesses every vector here. A layer that binds nothing,
 as C, whose plugins cast a definition to its header's struct, witnesses the vectors directly in `description/`, which
 only load the library and get its services, and is exempt from `description/binding/` (the `layer-exempt` line of
-`checks/languages.txt`). Every layer checks a description at the load, with the standard's check or its equal, then
-checks with `weivel_standard_description_answers` that it answers the definition its service's symbol answered, and
-refuses the load when either fails; a layer that binds also compares every struct's size and every member's offset, and
-every operation's offset in the definition's struct, with its own FFI layout and refuses the load on any difference.
-A check that answers OUT_OF_MEMORY fails the load as out of memory, never as the caller's mistake.
+`checks/languages.txt`). Every layer holds a library to its text at the load, in the order the core's contract of a host
+gives: it reads the text through the standard, compares it with the declaration, and compares each table's `size` with
+the text's, and refuses the load when one fails. A layer that binds also compares every struct's size and every member's
+and operation's offset with its own FFI layout and refuses the load on any difference.
+Of several faults every layer tells the same first one, the one the core's order of a load and the order
+`weivel/contracts.h` gives come to first; `refusedAt` witnesses it.
+A reading or a check that answers OUT_OF_MEMORY fails the load as out of memory, never as the caller's mistake.
 
 Its `given` is `{ declaration, holders, steps }`. `declaration` is the library's declaration, as the standard's
-`test/described/library.json` and its three broken variants are, or one publishing a contract alone, handed to the
+`test/described/library.json` and its two broken variants are, or one publishing a contract alone, handed to the
 host as the standard reads it with the path of the built `described` library beside it; `holders` names plugins the
 suite opens before the first step, each consuming every service id the declaration lists, exactly as in a
 [`library` vector](library.md). The steps run in order, each once the layer has nothing left to run from the one
@@ -144,8 +152,9 @@ calling thread free.
 
 After the last step the suite reads `loaded`, `callersMistake`, `got`, `sameObject` and `reported` as a
 [`library` vector](library.md) defines them, the object `sameObject` reads being the language's bound object for a
-described definition, which carries the address the definition's symbol answered as a registered definition does. It
-also reads `calls`, one entry per call step in order, for what the operation answered:
+described definition, which carries the address the definition's symbol answered as a registered definition does. For a
+load the standard refused it reads `refusedAt`, the `path` of the standard's refusal, as `services[0].revision` or
+`line 12`, out of what the layer tells its caller. It also reads `calls`, one entry per call step in order, for what the operation answered:
 
 - `{ "status": "ok", "answer": value }`, the answer parameter's value, `answer` left out for an answer of kind NONE;
 - `{ "status": "refused", "detail": text, "fix": text }`, the refusal's two texts;
@@ -173,91 +182,143 @@ call, so releasing a handle twice reads one more.
 
 ## `description/a-checked-description-registers-the-providers-own-pointer`
 
-A definition whose description passes the check is registered as the pointer its symbol answered, in a layer that
+A definition whose text and table agree is registered as the pointer its symbol answered, in a layer that
 binds as in one that does not.
 
 The suite builds the vector's `given` through its layer and witnesses that the load succeeds, both gets are served
 and each serves an object standing for the very address its definition's symbol answers, as `loaded`, `got` and
-`sameObject` state, with nothing reported: a layer that checks the description and then registers a copy, or a
+`sameObject` state, with nothing reported: a layer that checks the library and then registers a copy, or a
 wrapper standing at another address, fails here.
 
 ## `description/a-broken-count-description-fails-the-load`
 
-A description the standard's check refuses refuses the load, exactly as a NULL definition does.
+A text the standard's reader refuses refuses the load, exactly as a NULL definition does.
 
-The suite builds the vector's `given` through its layer, the walker declaring `described_broken_count_description`,
-whose `described_visit.steps` is counted by a member it does not have, and witnesses that the load fails as the
-caller's mistake, that neither service is registered afterwards, though the mirror's description is sound, and that
-nothing is reported, as `loaded`, `callersMistake`, `got` and `reported` state. A layer that loads a description
-without checking it, or that registers the mirror before it checks the walker and leaves it there, fails here.
+The suite builds the vector's `given` through its layer, described by
+`described_broken_count_contracts`, and witnesses that the load fails as the
+caller's mistake, that neither service is registered afterwards, though the mirror's contract is sound, and that
+nothing is reported, as `loaded`, `callersMistake`, `got` and `reported` state. A layer that takes a text
+it could not read, or that registers the mirror before it checks the walker and leaves it there, fails here.
 
 ## `description/a-definition-described-without-its-nested-description-fails-the-load`
 
-A description naming a definition it does not describe refuses the load, as one the standard's check refuses does.
+A text naming a definition it does not describe refuses the load, as any other the reader refuses does.
 
-The suite builds the vector's `given` through its layer, the walker declaring `described_broken_definition_description`,
-whose `described_loan.counter` is a DEFINITION naming `described_counter` while the description holds no nested
-description for it, and witnesses what `description/a-broken-count-description-fails-the-load` does: the load refused
-as the caller's mistake, neither service registered, nothing reported. A layer that loads such a description would meet
+The suite builds the vector's `given` through its layer, described by
+`described_broken_definition_contracts`, whose loan holds a `described_counter` nothing describes, and witnesses what `description/a-broken-count-description-fails-the-load` does: the load refused
+as the caller's mistake, neither service registered, nothing reported. A layer that loads such a library would meet
 a definition in an answer it cannot bind, and it fails here, C included, since the check is every layer's.
 
-## `description/a-description-answering-another-definition-fails-the-load`
+## `description/a-table-of-another-size-fails-the-load`
 
-A description refuses the load of a definition it does not name, even when the definition has the very struct it
-describes.
+A table is held to its contract by its `size`, so one answered under another's name is found when the two differ in it.
 
-The suite builds the vector's `given` through its layer, the mirror declaring `described_mirror_definition` under
-`described_mirror_without_halve_description`, whose `answered_by` answers the mirror without `halve`, and witnesses what
+The suite builds the vector's `given` through its layer, described by `described_swapped_contracts`, and witnesses what
 `description/a-broken-count-description-fails-the-load` does: the load refused as the caller's mistake, neither service
-registered, nothing reported. Both definitions are `described_mirror`, so the description passes the check and every
-size and offset a layer compares; only the comparison of the two answers refuses it. A layer that loads it binds one
-definition through another's description, and it fails here, C included, since the comparison is every layer's.
+registered, nothing reported. A layer that trusts the function a text names binds the mirror's text to the walker's
+functions, and it fails here, C included, since the comparison is every layer's. `refusedAt` is the first service.
+
+## `description/a-table-function-the-library-does-not-export-fails-the-load`
+
+Finding the function a text names for a table is each host's own work, so a host could take a missing one for a table
+that is NULL, or register the service without one.
+
+The suite builds the vector's `given` through its layer, described by `described_misnamed_contracts`, and witnesses the
+load refused, neither service registered and nothing reported. As for a missing text, how a language says that a symbol
+is missing is its own, so the vector does not ask.
+
+## `description/a-declaration-of-two-faults-is-refused-at-the-first`
+
+An author with two faults is told the same one by every host, or mending what one said leaves the other saying it anew.
+
+The suite builds the vector's `given` through its layer, a declaration whose walker and whose contract both state
+another revision than `described_contracts`, and witnesses the load refused as the caller's mistake, `refusedAt` the
+service, since services come before contracts.
+
+## `description/a-declaration-is-compared-before-its-tables`
+
+The declaration is held to the text before any function the text names is called.
+
+The suite builds the vector's `given` through its layer, a declaration whose contract states another revision, described
+by `described_swapped_contracts`, whose tables have another size too, and witnesses `refusedAt` the contract's revision.
+A layer that asks for the tables first says `services[0]`.
+
+## `description/a-text-is-read-before-the-release-is-looked-up`
+
+The release symbol is looked up once the library's text and tables agree, as the core's order of a load gives it.
+
+The suite builds the vector's `given` through its layer, a declaration naming a release symbol the library does not
+export and the text `described_newer_contracts`, and witnesses the load refused as the caller's mistake at the text's
+first line.
+
+## `description/two-contracts-answered-by-one-table-fail-the-load`
+
+Two contracts whose functions answer one address refuse the load, since at most one of them can be that table's.
+
+The suite builds the vector's `given` through its layer, described by `described_one_address_contracts`, where
+`described.mirroring` is a service answered by a function of its own that answers the mirror's table, and witnesses the
+same. The two have one struct and one size, so nothing but the address tells.
+
+## `description/a-text-cut-off-fails-the-load`
+
+A text that lost its end is refused whole, whatever stands before it, since its last line says how many lines there are.
+Described by `described_cut_off_contracts`, whose two services are whole and come first, and witnessed as the same.
+
+## `description/a-text-of-a-newer-form-fails-the-load`
+
+A text of a form the reader does not know is refused, never read as far as it goes. Described by
+`described_newer_contracts`, whose lines but the first are those of form 1, and witnessed as the same.
+
+## `description/a-text-the-library-does-not-export-fails-the-load`
+
+A declaration whose `describedBy` names no function of the library, `described_missing_contracts`, refuses the load, as a
+declared bytes function the library lacks does. How a language says that a symbol is missing is its own, so the vector
+does not ask.
+
+## `description/a-table-without-a-text-fails-the-load`
+
+A service of a definition in a declaration without `describedBy` refuses the load: a table nobody describes is a table no
+other language can call. The standard's reader refuses this declaration, so a suite that hands its host what the reader
+reads builds this one itself, the two services as the vector lists them, and hands the host that.
+
+## `description/a-contract-the-text-lacks-fails-the-load`
+
+The declaration and the text list the same contracts. Here `contracts` lists `described.other`, which the text does not
+hold: a host that loads the library would tell plugins of a contract nobody can check them against.
+
+## `description/a-contract-the-declaration-lacks-fails-the-load`
+
+The other way round: the text holds `described.mirroring` and the declaration does not list it, so whoever reads the
+declaration without running the library would not learn of it.
+
+## `description/a-contract-in-another-list-fails-the-load`
+
+`described.mirroring` stands under `madeAtRunTime` in the declaration and is provided by plugins in the text. The list
+says who has the table, so a host that compares ids alone offers it to nobody and holds no plugin to it.
 
 ## `description/a-description-of-another-revision-fails-the-load`
 
-A service's declared `revision` and its description's are one number, and a library whose two differ is not loaded.
+A service's declared `revision` and its text's are one number, and a library whose two differ is not loaded.
 
-The suite builds the vector's `given` through its layer, the mirror declared at revision 2 while its header, and so its
-description, says 1, and witnesses what `description/a-broken-count-description-fails-the-load` does: the load refused as
+The suite builds the vector's `given` through its layer, the mirror declared at revision 2 while the text
+says 1, and witnesses what `description/a-broken-count-description-fails-the-load` does: the load refused as
 the caller's mistake, neither service registered, nothing reported. A program tells a plugin what it offers from the
 declaration, so a layer that loads such a library offers a revision nobody serves.
 
 ## `description/a-contracts-description-of-another-revision-fails-the-load`
 
-The same for a contract the library publishes: `described.mirroring` is declared at revision 2 and its description says
+The same for a contract the library publishes: `described.mirroring` is declared at revision 2 and the text says
 1, both services being sound.
-
-## `description/a-definition-declared-without-its-description-loads-as-before`
-
-A definition whose service declares no description is loaded and registered as every definition was before
-descriptions: as the provider's own pointer, opaque to a layer that binds, which builds nothing for it.
-
-The suite builds the vector's `given` through its layer, the mirror declared alone and without its `description`, and
-witnesses that the load succeeds and the get is served with the very address `described_mirror_definition` answers,
-as `loaded`, `got` and `sameObject` state, with nothing reported. A layer that requires a description of every
-definition fails here.
 
 ## `description/a-library-publishing-only-contracts-loads-and-registers-nothing`
 
 A library may publish contracts alone, declaring no service, and its load succeeds and registers nothing.
 
-The suite builds the vector's `given` through its layer, a declaration of no service publishing the mirror's
-description as the contract of `described.mirroring`, with no holder, loads it and unloads it, and witnesses that the
+The suite builds the vector's `given` through its layer, a declaration of no service publishing
+`described.mirroring`, described by `described_published_contracts`, with no holder, loads it and unloads it, and witnesses that the
 load succeeds with nothing reported, as `loaded` and `reported` state. A host that still requires a service, or that
 fails the unload of a library it registered nothing for, fails here. That the load registers nothing, which no step
-can reach with no declared id to get, is held by each language's own tests. A layer that checks a contract's
-description at the load, as one that checks a provide against it does, checks a real one here.
-
-## `description/binding/a-broken-offset-description-fails-the-load`
-
-A layer that binds refuses a description whose offsets disagree with its own layout of the structs it describes, even
-when the standard's check passes it.
-
-The suite builds the vector's `given` through its layer, the walker declaring `described_broken_offset_description`,
-whose `skip` lies four bytes past where `described_visit` holds it, and witnesses what
-`description/a-broken-count-description-fails-the-load` does: the load refused as the caller's mistake, nothing
-registered, nothing reported. A layer that trusts a description's offsets fails here, and would otherwise read and
-write every member after the one that moved at the wrong address.
+can reach with no declared id to get, is held by each language's own tests.
 
 ## The `description/binding/` call vectors
 
@@ -337,7 +398,7 @@ An operation the description lists and the provider holds NULL for is the caller
 operation of the same definition still answers.
 
 The suite builds the vector's `given` through its layer, the mirror declared by
-`described_mirror_without_halve_definition` under its own description, `described_mirror_without_halve_description`,
+`described_mirror_without_halve_definition` by describing the library by `described_without_halve_contracts`,
 which lists `halve` as the mirror's does, calls `halve` and then `negate`, and
 witnesses `calls` exactly: the caller's mistake, then `-5`. A layer that calls through a NULL function pointer, or
 refuses the load of a definition offering less than its description lists, fails here.

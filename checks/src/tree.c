@@ -337,6 +337,13 @@ int tree_read_file(const char *path, char **data, size_t *size) {
     return 1;
 }
 
+/** How far into a file a NUL is looked for. */
+#define BINARY_PROBE_BYTES 8192
+
+int tree_is_binary(const char *data, size_t size) {
+    return memchr(data, '\0', size < BINARY_PROBE_BYTES ? size : BINARY_PROBE_BYTES) != NULL;
+}
+
 static void trim(char *text) {
     size_t length = strlen(text);
     size_t start = 0;

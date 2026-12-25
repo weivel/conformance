@@ -6,11 +6,11 @@
     "declaration": {
       "importName": "echo",
       "version": "0.2.0",
+      "describedBy": "echo_contracts",
       "contracts": [
         {
           "capability": "echo.provider",
-          "revision": 1,
-          "description": "echo_provider_description"
+          "revision": 1
         }
       ]
     }
@@ -20,6 +20,7 @@
     "release": {
       "absent": true
     },
+    "describedBy": "echo_contracts",
     "services": {
       "equals": []
     },
@@ -27,8 +28,7 @@
       "equals": [
         {
           "capability": "echo.provider",
-          "revision": 1,
-          "description": "echo_provider_description"
+          "revision": 1
         }
       ]
     },

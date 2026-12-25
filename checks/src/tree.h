@@ -46,4 +46,7 @@ int tree_read_lines(const char *path, text_list *lines, char *error, size_t erro
 /** Reads a whole file. Returns 1 and a NUL-terminated buffer owned by the caller, or 0. */
 int tree_read_file(const char *path, char **data, size_t *size);
 
+/** Whether a file's bytes are no text: a NUL stands near their beginning. */
+int tree_is_binary(const char *data, size_t size);
+
 #endif

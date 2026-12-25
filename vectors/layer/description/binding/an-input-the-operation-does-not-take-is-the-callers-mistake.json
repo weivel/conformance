@@ -6,18 +6,23 @@
     "declaration": {
       "importName": "described",
       "version": "1.0.0",
+      "describedBy": "described_contracts",
       "services": [
         {
           "id": "described-mirror",
           "revision": 1,
-          "description": "described_mirror_description",
-          "functions": [
-            {
-              "name": "definition",
-              "symbol": "described_mirror_definition",
-              "kind": "definition"
-            }
-          ]
+          "kind": "definition"
+        },
+        {
+          "id": "described-walker",
+          "revision": 1,
+          "kind": "definition"
+        }
+      ],
+      "contracts": [
+        {
+          "capability": "described.mirroring",
+          "revision": 1
         }
       ]
     },

@@ -1,0 +1,50 @@
+{
+  "id": "library/reads-the-contracts-made-at-run-time",
+  "op": "library",
+  "covers": "12.6",
+  "given": {
+    "declaration": {
+      "importName": "echo",
+      "version": "0.2.0",
+      "describedBy": "echo_contracts",
+      "services": [
+        {
+          "id": "echo",
+          "revision": 1,
+          "kind": "definition"
+        }
+      ],
+      "madeAtRunTime": [
+        {
+          "id": "echo.scope",
+          "revision": 2
+        }
+      ]
+    }
+  },
+  "then": {
+    "read": true,
+    "describedBy": "echo_contracts",
+    "services": {
+      "equals": [
+        {
+          "id": "echo",
+          "revision": 1,
+          "kind": "definition"
+        }
+      ]
+    },
+    "contracts": {
+      "equals": []
+    },
+    "madeAtRunTime": {
+      "equals": [
+        {
+          "id": "echo.scope",
+          "revision": 2
+        }
+      ]
+    },
+    "refusal": null
+  }
+}

@@ -15,17 +15,14 @@ multi-configuration generator. A suite builds it by configuring `test/stub-host`
 building that one target; inside the kit's own build it is built beside the kit's other fixtures. Its declaration is
 `test/stub-host/library.json`, and it serves two definitions:
 
-- `weivel.host`, the definition `weivel_standard_host` answered by `stub_host_definition`, described by
-  `stub_host_description`;
-- `weivel.scope`, the definition `weivel_standard_scopes` answered by `stub_host_scopes_definition`, described by
-  `stub_host_scopes_description`, which nests the standard's config, secrets, paths and log descriptions.
+- `weivel.host`, the definition `weivel_standard_host` answered by `stub_host_definition`;
+- `weivel.scope`, the definition `weivel_standard_scopes` answered by `stub_host_scopes_definition`, which nests the
+  standard's config, secrets, paths and log.
 
-The library describes both itself, as every library serving a standard service does: its build runs `weivel_describe`
-over the standard's `services.h`, `scope.h` and `host.h`, `ANSWERED_BY` its own definition functions and
-`DESCRIBED_ELSEWHERE weivel_standard_config weivel_standard_secrets weivel_standard_paths weivel_standard_log`, since a
-description names the one function answering its definition and a host refuses a service whose description answers
-another. The log definition `stub_host_log_definition`, which the two declarations below serve, is described the same
-way by `stub_host_log_description`.
+The library carries both in a text of its own, `stub_host_contracts`, as every library serving a standard service does,
+and with them `stub-host.echo`, a contract made at run time. `weivel-describe` writes it from the standard's headers and
+the kit's. Each further declaration below names a text of its own, since a declaration and its text list the same
+contracts.
 
 It names nothing of any application, and it keeps everything in memory except its record.
 
@@ -114,8 +111,7 @@ answered none never answers another. `finished` records how the action ended. `s
 those names in it) and a log, each the plugin's own and none shared with another plugin. For each of a plugin's
 `services` it answers, under its id, the plugin's own `stub_host_echo` (`test/stub-host/stub_host_echo.h`), a
 definition whose one operation, `plugin_name`, answers the name of the plugin it was made for, so being offered to that
-plugin alone is observable: `echo` carries beside it `stub_host_echo_description`, which `weivel-describe` writes and
-which names no answering function, since one echo is made per plugin; `undescribed` carries no description; and
+plugin alone is observable: `echo` carries beside it `stub_host_echo_description`, read from the library's own text; `undescribed` carries no description; and
 `malformed` carries a copy of that description whose `definition` names a struct it does not hold, which
 `weivel_standard_description_check` refuses; `unconventional` carries a copy whose TEXT answer `name` sets an
 `element`, which the check refuses at `operations[0].parameters[1].element` while every struct, offset and kind stays
@@ -168,7 +164,7 @@ members in order, a number in the shortest form that reads back as the same doub
   answers it, that scope cannot be offered, so the plugin is offered none of it and is not activated, its scope
   released, and it is told as `refused` with a detail, and the plan goes on with the next plugin;
 - a plugin's further services are offered to it alone, each under its own id, once `weivel_standard_description_check`
-  passed its description, whose `answered_by` is never read, as `weivel/scope.h` says, and each stays that plugin's
+  passed its description, as `weivel/scope.h` says, and each stays that plugin's
   own whatever scope is opened after it; a further service under a NULL or empty id, one of the standard's seven ids,
   an id two of them share, an id a loaded library declares for plugins or the manifest of another plugin of the plan
   provides, one with a NULL definition, one with no description, one whose description the check refuses, or a NULL
@@ -330,21 +326,22 @@ ran as a child, or ask the program it runs in process through that interface.
 
   A library of `stubHost`'s `libraries` may be `{ stubHostDeclaration: <file name> }` instead of a binary and a
   declaration: the suite writes it as the path of the `stub-host` library it runs and the path of that file in the
-  kit's `test/stub-host/`, so the plan loads `stub-host` a second time under another declaration. The kit ships five:
+  kit's `test/stub-host/`, so the plan loads `stub-host` a second time under another declaration. Vectors name five:
   `library-declares-log.json`, which declares `weivel.log` as `stub_host_log_definition`, a log that keeps no entry;
   `library-declares-events.json`, which declares that log under `weivel.events`, an id a program withholds;
   `library-declares-a-host-only-service.json`, which declares that log under `stub-host.log` as `hostOnly`; and
   `library-declares-a-contract.json`, which declares that log under `stub-host.log`, an id no plugin consumes, and
-  publishes a contract under the capability `stub-host.tally`, described by `stub_host_tally_description`. That
-  description is `stub_host_tally` of `test/stub-host/stub_host_tally.h`, written by `weivel-describe`, which
-  `stub-host` implements nowhere: `count`, a plain operation; `run`, which answers a `stub_host_tally_run` handle;
+  publishes a contract under the capability `stub-host.tally`, `stub_host_tally` of
+  `test/stub-host/stub_host_tally.h`, which `stub-host` implements nowhere: `count`, a plain operation; `run`, which answers a `stub_host_tally_run` handle;
   `next`, which takes that handle back; the releases `release_run` and `release_refusal`, where the first shape ends;
   and `last`, which revision 2 added. So an implementation of `stub-host.tally` offers `count`, `run` and `next`, and
   `last` when it was built with revision 2.
 
   The fourth, `library-publishes-the-relay.json`, declares no service and publishes a contract under the
-  capability `stub-host.relay`, described by `stub_host_relay_description`, which `stub-host` implements nowhere
-  either: `stub_host_relay` of `test/stub-host/stub_host_relay.h`, written by `weivel-describe`. A plugin whose `relay`
+  capability `stub-host.relay`, `stub_host_relay` of `test/stub-host/stub_host_relay.h`, which `stub-host` implements
+  nowhere either. No vector names the last three, which are there for the languages' own tests:
+  `library-publishes-two-relays.json` publishes the relay under `stub-host.relay-also` as well,
+  `library-serves-no-scope.json` declares `weivel.host` alone and `library-serves-the-scope.json` `weivel.scope` alone. A plugin whose `relay`
   is `provides` provides an implementation of it, and one whose `relay` is `consumes` calls it, as
   [Calls between programs](#calls-between-programs) states.
 

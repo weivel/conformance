@@ -1,26 +1,22 @@
 {
-  "id": "library/refuses-a-definition-beside-another-function",
+  "id": "library/refuses-functions-beside-a-table",
   "op": "library",
   "covers": "12.6",
   "given": {
     "declaration": {
       "importName": "echo",
       "version": "0.2.0",
-      "release": "echo_release",
+      "describedBy": "echo_contracts",
       "services": [
         {
           "id": "echo",
           "revision": 1,
+          "kind": "definition",
           "functions": [
             {
               "name": "echo",
               "symbol": "echo_echo",
               "kind": "bytes"
-            },
-            {
-              "name": "definition",
-              "symbol": "echo_service_definition",
-              "kind": "definition"
             }
           ]
         }
@@ -29,7 +25,7 @@
   },
   "then": {
     "read": false,
-    "path": "services[0].functions[1]",
+    "path": "services[0].functions",
     "refusal": {
       "code": "conflicting_field"
     }
