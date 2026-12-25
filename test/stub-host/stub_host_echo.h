@@ -4,8 +4,8 @@
 /**
  * @file
  * The definition `stub-host` answers a plugin as a further service of its scope, made for that plugin alone, so a
- * vector observes which plugin a scope service reached. It is described by weivel-describe into
- * stub_host_echo_description, which names no answering function, since one definition is made per plugin.
+ * vector observes which plugin a scope service reached. Its contract, `stub-host.echo`,
+ * stands in the library's text as made at run time, since one definition is made per plugin.
  */
 
 #include <stdint.h>
@@ -25,7 +25,10 @@ typedef struct stub_host_echo {
     weivel_status (*plugin_name)(void *context, const char **name);
 } stub_host_echo;
 
-/** The description of stub_host_echo, which a scope service of kind `echo` carries beside its definition. */
+/**
+ * The description of stub_host_echo, read once from the library's own text, which a scope service of kind `echo` carries
+ * beside its definition. NULL when memory ran out.
+ */
 const weivel_standard_description *stub_host_echo_description(void);
 
 #endif

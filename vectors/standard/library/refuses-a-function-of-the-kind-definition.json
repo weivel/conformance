@@ -1,5 +1,5 @@
 {
-  "id": "library/refuses-a-description-that-is-not-a-string",
+  "id": "library/refuses-a-function-of-the-kind-definition",
   "op": "library",
   "covers": "12.6",
   "given": {
@@ -10,7 +10,6 @@
         {
           "id": "echo",
           "revision": 1,
-          "description": 7,
           "functions": [
             {
               "name": "definition",
@@ -24,9 +23,9 @@
   },
   "then": {
     "read": false,
-    "path": "services[0].description",
+    "path": "services[0].functions[0].kind",
     "refusal": {
-      "code": "wrong_type"
+      "code": "invalid_value"
     }
   }
 }

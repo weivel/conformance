@@ -1,22 +1,22 @@
 {
-  "id": "description/a-definition-declared-without-its-description-loads-as-before",
+  "id": "description/a-contract-the-declaration-lacks-fails-the-load",
   "op": "description",
-  "covers": "invariant-4",
+  "covers": "12.6",
   "given": {
     "declaration": {
       "importName": "described",
       "version": "1.0.0",
+      "describedBy": "described_contracts",
       "services": [
         {
           "id": "described-mirror",
           "revision": 1,
-          "functions": [
-            {
-              "name": "definition",
-              "symbol": "described_mirror_definition",
-              "kind": "definition"
-            }
-          ]
+          "kind": "definition"
+        },
+        {
+          "id": "described-walker",
+          "revision": 1,
+          "kind": "definition"
         }
       ]
     },
@@ -30,17 +30,22 @@
       {
         "holder": "agenda",
         "get": "described-mirror"
+      },
+      {
+        "holder": "agenda",
+        "get": "described-walker"
       }
     ]
   },
   "then": {
-    "loaded": true,
+    "loaded": false,
+    "callersMistake": true,
     "got": {
       "equals": [
-        true
+        false,
+        false
       ]
     },
-    "sameObject": true,
     "reported": {
       "equals": []
     }

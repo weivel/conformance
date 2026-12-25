@@ -40,7 +40,7 @@ function(judge step code words)
 endfunction()
 
 # Every line the author's compiler gives must stand in the text's layout and the other way round, kinds and first
-# shapes aside, which the text alone knows.
+# shapes aside, which the text alone knows, and the numbers of enums, which the calls compare by their names.
 function(compare_layouts code_out words_out)
     file(GLOB program ${FOLDER}/layout/words_layout*)
     execute_process(COMMAND ${program} RESULT_VARIABLE code OUTPUT_VARIABLE authors ERROR_VARIABLE errors)
@@ -48,7 +48,7 @@ function(compare_layouts code_out words_out)
         message(FATAL_ERROR "${program} exited ${code}: ${errors}")
     endif()
     execute_process(COMMAND ${LIBRARY} layout ${TEXT} OUTPUT_VARIABLE texts)
-    string(REGEX REPLACE "(^|\n)(contract|definition) [^\n]*" "" texts "${texts}")
+    string(REGEX REPLACE "(^|\n)(contract|definition|entry) [^\n]*" "" texts "${texts}")
     string(REGEX REPLACE "struct ([a-z_]+) ([0-9]+) [0-9]+" "struct \\1 \\2" texts "${texts}")
     string(REGEX REPLACE "member ([a-z_]+ [a-z_]+) [a-z0-9-]+" "member \\1" texts "${texts}")
     set(differences "")

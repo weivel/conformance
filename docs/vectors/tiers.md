@@ -18,7 +18,7 @@ implementing its own codec, rather than calling the standard's, sits them throug
 answering each as [the `wire` op](../runner/ops.md) states: it loads the contracts from the standard's test library
 `weivel_standard_wire_probe`, built from its standard sibling as the `described` library is (configured as a project
 of its own, the one target built, and loaded from the build's `bin` directory), or defines that target itself from
-the same two headers and the same `weivel_describe` calls, as the kit does. So the bytes a call crosses as are one
+the same text, as the kit does. So the bytes a call crosses as are one
 format whichever language wrote them.
 
 `weivel-conformance run <directory>` accepts the whole corpus or any directory inside it. A vector's tier comes from

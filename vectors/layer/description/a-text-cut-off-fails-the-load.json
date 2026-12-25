@@ -1,35 +1,28 @@
 {
-  "id": "description/binding/a-broken-offset-description-fails-the-load",
+  "id": "description/a-text-cut-off-fails-the-load",
   "op": "description",
   "covers": "12.6",
   "given": {
     "declaration": {
       "importName": "described",
       "version": "1.0.0",
+      "describedBy": "described_cut_off_contracts",
       "services": [
         {
           "id": "described-mirror",
           "revision": 1,
-          "description": "described_mirror_description",
-          "functions": [
-            {
-              "name": "definition",
-              "symbol": "described_mirror_definition",
-              "kind": "definition"
-            }
-          ]
+          "kind": "definition"
         },
         {
           "id": "described-walker",
           "revision": 1,
-          "description": "described_broken_offset_description",
-          "functions": [
-            {
-              "name": "definition",
-              "symbol": "described_walker_definition",
-              "kind": "definition"
-            }
-          ]
+          "kind": "definition"
+        }
+      ],
+      "contracts": [
+        {
+          "capability": "described.mirroring",
+          "revision": 1
         }
       ]
     },

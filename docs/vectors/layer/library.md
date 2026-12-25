@@ -3,17 +3,20 @@
 ## The `library` op in a layer
 
 A `library` vector under `vectors/layer/library/` loads a C library through the layer's host, which only a layer can
-do, because the core never opens a binary. Its library is the core's test library, `echo`, built beside the core
-(`test/echo/echo.h`):
+do, because the core never opens a binary. Its library is the standard's test library `echo` (`test/echo/echo.h`), the
+target `weivel_standard_echo`, built and found as [the `described` library](description.md) is:
 
 - `echo_service_definition` and `echo_other_service_definition` each answer an `echo_definition` of their own, whose
-  `echo` repeats its input when handed the definition's own `context` and whose `count_unloads` hands the binary a
-  counter it adds one to when it is closed;
-- `echo_floor_definition` answers an `echo_floor`, a struct whose `size` is exactly `2 * sizeof(void *)`, the
-  smallest a host loads;
-- `echo_null_definition` answers NULL, and `echo_one_byte_short_definition` a struct whose `size` is
-  `2 * sizeof(void *) - 1`, one byte below the floor of the platform it was built for;
+  `echo` answers a copy of its input when handed the definition's own `context`, freed by its `release`, and whose
+  `count_unloads` hands the binary a counter it adds one to when it is closed;
+- `echo_small_definition` answers an `echo_small`, a struct of one operation, at the size its text comes to;
+  `echo_one_byte_short_definition` and `echo_one_byte_long_definition` answer one whose `size` is a byte below and a byte
+  above it, and `echo_null_definition` answers NULL;
 - `echo_echo` is a bytes function that answers a copy of its input, freed by `echo_release`.
+
+It carries a text for each set of tables a vector declares, so `describedBy` chooses what `echo` is: `echo_contracts`
+the first definition, `echo_both_contracts` both, `echo-other` being the second, and `echo_small_contracts`,
+`echo_short_contracts`, `echo_long_contracts` and `echo_null_contracts` the small ones.
 
 Its `given` is `{ declaration, owners, holders, steps }`, `declaration` and `owners` each optional.
 `declaration` is the library's declaration, handed to the host as the standard reads it or as the suite builds it,
@@ -102,22 +105,25 @@ witnesses:
 
 ## `library/a-definition-below-its-size-fails-the-load`
 
-A definition whose struct's `size` is below `2 * sizeof(void *)`, the `size` and one pointer under the platform's
-alignment, refuses the load exactly as a NULL definition does.
+A definition whose struct's `size` is one byte below what the library's text comes to refuses the load exactly as a NULL
+definition does, since a table and the text in the same library are of one build.
 
 The suite builds the vector's `given` through its layer and witnesses what `library/a-null-definition-fails-the-load`
 does, with `echo_one_byte_short_definition`: the load refused as the caller's mistake, nothing registered, nothing
-reported. Its `size` is one byte below the floor, so a host that compares against 8, the floor of a 32-bit target
-only, loads it on a 64-bit one and fails here.
+reported.
+
+## `library/a-definition-above-its-size-fails-the-load`
+
+The same for `echo_one_byte_long_definition`, one byte above: a table that holds more than its text says was built after
+it, so a host that only asks for enough bytes loads it and fails here.
 
 ## `library/a-definition-at-its-size-loads`
 
-A definition whose struct's `size` is exactly `2 * sizeof(void *)` is the smallest a host loads.
+A definition whose struct's `size` is exactly what the text comes to is loaded.
 
-The suite builds the vector's `given` through its layer, with `echo_floor_definition`, and witnesses that the load
-succeeds and `agenda`'s get is served, as `loaded` and `got` state, so a host that refuses a size at the floor rather
-than below it fails here. Beside `library/a-definition-below-its-size-fails-the-load` it pins the floor from both
-sides.
+The suite builds the vector's `given` through its layer, with `echo_small_definition`, and witnesses that the load
+succeeds and `agenda`'s get is served, as `loaded` and `got` state. Beside the two vectors above it pins the size from
+both sides.
 
 ## `library/a-declaration-of-neither-a-service-nor-a-contract-fails-the-load`
 

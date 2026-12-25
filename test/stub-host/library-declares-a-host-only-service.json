@@ -1,13 +1,8 @@
 {
   "importName": "stub-host-private",
   "version": "1.0.0",
+  "describedBy": "stub_host_private_contracts",
   "services": [
-    {
-      "id": "stub-host.log",
-      "revision": 1,
-      "hostOnly": true,
-      "description": "stub_host_log_description",
-      "functions": [{ "name": "definition", "symbol": "stub_host_log_definition", "kind": "definition" }]
-    }
+    { "id": "stub-host.log", "revision": 1, "kind": "definition", "hostOnly": true }
   ]
 }

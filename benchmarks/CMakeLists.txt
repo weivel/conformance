@@ -54,11 +54,10 @@ set_target_properties(tick_world_library PROPERTIES
     OUTPUT_NAME weivel_conformance_tick_world
     C_VISIBILITY_PRESET hidden
     INTERPROCEDURAL_OPTIMIZATION OFF)
-weivel_describe(tick_world_library
-    HEADERS ${benchmark_standard}/include/weivel/services.h ${CMAKE_CURRENT_SOURCE_DIR}/tick_world.h
-    PREFIX tick_world_described_
-    EXPORT TICK_WORLD_API
-    SERVICE tick_world SYMBOL tick_world_description)
+own_standard(tick_world_library)
+weivel_contract(tick_world_library tick.world DEFINITION tick_world MADE_AT_RUN_TIME
+    HEADERS ${benchmark_standard}/include/weivel/services.h tick_world.h)
+weivel_carry_contracts(tick_world_library FUNCTION tick_world_contracts)
 
 add_executable(weivel-benchmark-tick tick.c tick_frames.c tick_event.c tick_cross_process.c tick_world_step.c driver_host.c
     cross_process_platform.c benchmark_samples.c)

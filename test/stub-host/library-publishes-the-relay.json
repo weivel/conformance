@@ -1,5 +1,6 @@
 {
   "importName": "stub-host-relay",
   "version": "1.0.0",
-  "contracts": [{ "capability": "stub-host.relay", "revision": 1, "description": "stub_host_relay_description" }]
+  "describedBy": "stub_host_relay_contracts",
+  "contracts": [{ "capability": "stub-host.relay", "revision": 1 }]
 }

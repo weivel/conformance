@@ -1,23 +1,18 @@
 {
-  "id": "library/refuses-an-empty-description",
+  "id": "library/refuses-a-description-beside-a-table",
   "op": "library",
   "covers": "12.6",
   "given": {
     "declaration": {
       "importName": "echo",
       "version": "0.2.0",
+      "describedBy": "echo_contracts",
       "services": [
         {
           "id": "echo",
           "revision": 1,
-          "description": "",
-          "functions": [
-            {
-              "name": "definition",
-              "symbol": "echo_service_definition",
-              "kind": "definition"
-            }
-          ]
+          "kind": "definition",
+          "description": "echo_description"
         }
       ]
     }
@@ -26,7 +21,7 @@
     "read": false,
     "path": "services[0].description",
     "refusal": {
-      "code": "invalid_value"
+      "code": "conflicting_field"
     }
   }
 }

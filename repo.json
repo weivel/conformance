@@ -8,8 +8,8 @@
   "standards": [
     {
       "name": "kit",
-      "version": 11,
-      "oldest": 11
+      "version": 12,
+      "oldest": 12
     }
   ],
   "dependencies": [
@@ -26,7 +26,7 @@
       "at": [
         "github:1456093642"
       ],
-      "commit": "4da333374071555ba0fc1af44990d0ea254d792f",
+      "commit": "66bb91b7d886230b55b46637523dc9d92a824c50",
       "path": "siblings/standard"
     },
     {

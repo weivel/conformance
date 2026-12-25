@@ -4,17 +4,9 @@
 #include "stub_host_echo.h"
 
 #include "weivel/host.h"
-#include "weivel/library.h"
 #include "weivel/scope.h"
 
 #include <stdlib.h>
-
-#if defined(_WIN32)
-#define WIN32_LEAN_AND_MEAN
-#include <windows.h>
-#else
-#include <dlfcn.h>
-#endif
 
 #define LINE_CAPACITY 64
 #define RECORD_CAPACITY 8192
@@ -811,167 +803,13 @@ static void a_run_file_giving_services_wrongly_refuses_start(void) {
     check_start_refused(json, "plugins[0].nullServiceList");
 }
 
-typedef void (*any_function)(void);
-typedef const void *(*definition_symbol)(void);
-typedef const weivel_standard_description *(*description_symbol)(void);
-
-/** @implNote dlsym answers an object pointer, which ISO C forbids casting to a function pointer, so it is copied. */
-static any_function find_function(void *module, const char *name) {
-    any_function function = NULL;
-#if defined(_WIN32)
-    FARPROC found = GetProcAddress((HMODULE)module, name);
-#else
-    void *found = dlsym(module, name);
-#endif
-    memcpy(&function, &found, sizeof function);
-    return function;
-}
-
-static char *read_declaration(const char *path, size_t *length) {
-    FILE *file = fopen(path, "rb");
-    char *text = malloc(RECORD_CAPACITY);
-    *length = 0;
-    if (file != NULL && text != NULL) {
-        *length = fread(text, 1, RECORD_CAPACITY, file);
-    }
-    if (file != NULL) {
-        fclose(file);
-    }
-    return text;
-}
-
-static void check_exported_service(void *module, const weivel_standard_library_service *service,
-                                   const char *description_name, const char *definition_struct) {
-    definition_symbol definition = (definition_symbol)find_function(module, service->functions[0].symbol);
-    description_symbol description = (description_symbol)find_function(module, description_name);
-    weivel_standard_refusal refusal = WEIVEL_INIT(weivel_standard_refusal);
-    CHECK(definition != NULL && description != NULL);
-    if (definition == NULL || description == NULL) {
-        return;
-    }
-    CHECK(definition() != NULL && *(const uint32_t *)definition() >= 8);
-    CHECK(weivel_standard_description_check(description(), &refusal) == WEIVEL_STATUS_OK);
-    CHECK(weivel_standard_description_answers(description(), definition(), &refusal) == WEIVEL_STATUS_OK);
-    weivel_standard_refusal_release(&refusal);
-    check_text(description()->definition, definition_struct, "the description names its definition");
-}
-
-static void *open_stub_host(void) {
-#if defined(_WIN32)
-    return (void *)LoadLibraryA(STUB_HOST_LIBRARY);
-#else
-    return dlopen(STUB_HOST_LIBRARY, RTLD_NOW | RTLD_LOCAL);
-#endif
-}
-
-static void close_stub_host(void *module) {
-#if defined(_WIN32)
-    CHECK(module == NULL || FreeLibrary((HMODULE)module) != 0);
-#else
-    CHECK(module == NULL || dlclose(module) == 0);
-#endif
-}
-
-static void check_library_log_keeps_nothing(void *module, const weivel_standard_library_service *service) {
-    definition_symbol definition = (definition_symbol)find_function(module, service->functions[0].symbol);
-    const weivel_standard_log *log = definition == NULL ? NULL : definition();
+static void the_librarys_log_keeps_nothing(void) {
+    const weivel_standard_log *log = stub_host_log_definition();
     weivel_standard_value text = {.kind = WEIVEL_STANDARD_VALUE_TEXT, .text = "x", .length = 1};
-    CHECK(log != NULL);
-    if (log == NULL) {
-        return;
-    }
     CHECK(log->write(log->context, WEIVEL_STANDARD_LOG_INFO, "kept nowhere", NULL, NULL) == WEIVEL_STATUS_OK);
     CHECK(log->write(log->context, 0, "no level", NULL, NULL) == WEIVEL_STATUS_MALFORMED);
     CHECK(log->write(log->context, WEIVEL_STANDARD_LOG_INFO, NULL, NULL, NULL) == WEIVEL_STATUS_MALFORMED);
     CHECK(log->write(log->context, WEIVEL_STANDARD_LOG_INFO, "not a record", &text, NULL) == WEIVEL_STATUS_MALFORMED);
-}
-
-static void the_log_declaration_names_a_log_the_library_exports(void) {
-    weivel_standard_library library = WEIVEL_INIT(weivel_standard_library);
-    weivel_standard_refusal refusal = WEIVEL_INIT(weivel_standard_refusal);
-    size_t length;
-    char *declaration = read_declaration(STUB_HOST_LOG_DECLARATION, &length);
-    void *module = open_stub_host();
-    CHECK(module != NULL);
-    CHECK(declaration != NULL &&
-          weivel_standard_read_library(declaration, length, &library, &refusal) == WEIVEL_STATUS_OK);
-    weivel_standard_refusal_release(&refusal);
-    CHECK(library.service_count == 1);
-    if (module != NULL && library.service_count == 1) {
-        check_text(library.services[0].id, WEIVEL_STANDARD_SERVICE_LOG, "the declared service");
-        check_exported_service(module, &library.services[0], library.descriptions[0], "weivel_standard_log");
-        check_library_log_keeps_nothing(module, &library.services[0]);
-    }
-    weivel_standard_library_release(&library);
-    free(declaration);
-    close_stub_host(module);
-}
-
-static void the_built_library_exports_what_its_declaration_names(void) {
-    weivel_standard_library library = WEIVEL_INIT(weivel_standard_library);
-    weivel_standard_refusal refusal = WEIVEL_INIT(weivel_standard_refusal);
-    size_t length;
-    char *declaration = read_declaration(STUB_HOST_DECLARATION, &length);
-    void *module = open_stub_host();
-    CHECK(module != NULL);
-    CHECK(declaration != NULL &&
-          weivel_standard_read_library(declaration, length, &library, &refusal) == WEIVEL_STATUS_OK);
-    if (refusal.detail != NULL) {
-        fprintf(stderr, "the declaration was refused at %s: %s\n", refusal.path, refusal.detail);
-    }
-    weivel_standard_refusal_release(&refusal);
-    CHECK(library.service_count == 2);
-    if (module != NULL && library.service_count == 2) {
-        check_text(library.services[0].id, WEIVEL_STANDARD_SERVICE_HOST, "the first service");
-        check_text(library.services[1].id, WEIVEL_STANDARD_SERVICE_SCOPE, "the second service");
-        check_exported_service(module, &library.services[0], library.descriptions[0], "weivel_standard_host");
-        check_exported_service(module, &library.services[1], library.descriptions[1], "weivel_standard_scopes");
-    }
-    weivel_standard_library_release(&library);
-    free(declaration);
-    close_stub_host(module);
-}
-
-static const char *const TALLY_OPERATIONS[] = {"count", "run", "next", "release_run",
-                                               "release_refusal", "last"};
-
-static void check_tally_description(const weivel_standard_description *description) {
-    weivel_standard_refusal refusal = WEIVEL_INIT(weivel_standard_refusal);
-    size_t at;
-    CHECK(weivel_standard_description_check(description, &refusal) == WEIVEL_STATUS_OK);
-    weivel_standard_refusal_release(&refusal);
-    check_text(description->definition, "stub_host_tally", "the contract names its definition");
-    CHECK(description->operation_count == sizeof TALLY_OPERATIONS / sizeof TALLY_OPERATIONS[0]);
-    for (at = 0; at < description->operation_count && at < sizeof TALLY_OPERATIONS / sizeof TALLY_OPERATIONS[0]; at++) {
-        check_text(description->operations[at].name, TALLY_OPERATIONS[at], "a contract operation");
-    }
-}
-
-static void the_contract_declaration_names_a_description_the_library_exports(void) {
-    weivel_standard_library library = WEIVEL_INIT(weivel_standard_library);
-    weivel_standard_refusal refusal = WEIVEL_INIT(weivel_standard_refusal);
-    size_t length;
-    char *declaration = read_declaration(STUB_HOST_CONTRACT_DECLARATION, &length);
-    void *module = open_stub_host();
-    description_symbol description;
-    CHECK(module != NULL);
-    CHECK(declaration != NULL &&
-          weivel_standard_read_library(declaration, length, &library, &refusal) == WEIVEL_STATUS_OK);
-    weivel_standard_refusal_release(&refusal);
-    CHECK(library.service_count == 1 && library.contract_count == 1 && library.contracts != NULL);
-    if (module != NULL && library.service_count == 1 && library.contract_count == 1 && library.contracts != NULL) {
-        check_text(library.services[0].id, "stub-host.log", "the declared service");
-        check_exported_service(module, &library.services[0], library.descriptions[0], "weivel_standard_log");
-        check_text(library.contracts[0].capability, "stub-host.tally", "the contract's capability");
-        description = (description_symbol)find_function(module, library.contracts[0].description);
-        CHECK(description != NULL);
-        if (description != NULL) {
-            check_tally_description(description());
-        }
-    }
-    weivel_standard_library_release(&library);
-    free(declaration);
-    close_stub_host(module);
 }
 
 int main(void) {
@@ -1002,8 +840,6 @@ int main(void) {
     a_scope_of_the_first_shape_is_written_nothing_beyond_it();
     scope_answers_the_malformed_entries_a_run_names();
     a_run_file_giving_services_wrongly_refuses_start();
-    the_built_library_exports_what_its_declaration_names();
-    the_log_declaration_names_a_log_the_library_exports();
-    the_contract_declaration_names_a_description_the_library_exports();
+    the_librarys_log_keeps_nothing();
     return check_summary("stub_host_test");
 }

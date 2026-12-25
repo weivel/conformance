@@ -6,16 +6,6 @@
 
 #include <string.h>
 
-/** Keyed on the header's constants, never on position, so a kind appended cannot shift a name. */
-static const char *const KIND_NAMES[] = {
-    [WEIVEL_STANDARD_FUNCTION_BYTES] = "bytes",
-    [WEIVEL_STANDARD_FUNCTION_DEFINITION] = "definition",
-};
-
-const char *library_kind_name(uint32_t kind) {
-    return kind < sizeof KIND_NAMES / sizeof KIND_NAMES[0] ? KIND_NAMES[kind] : NULL;
-}
-
 static void answer_text_or_null(answer_writer *answer, const char *text) {
     if (text == NULL) {
         answer_null(answer);
@@ -25,62 +15,83 @@ static void answer_text_or_null(answer_writer *answer, const char *text) {
 }
 
 static void write_function(answer_writer *answer, const weivel_standard_library_function *function) {
-    const char *kind = library_kind_name(function->kind);
     answer_begin_object(answer);
     answer_key(answer, "name");
     answer_string(answer, function->name);
     answer_key(answer, "symbol");
     answer_string(answer, function->symbol);
     answer_key(answer, "kind");
-    if (kind == NULL) {
-        answer_int(answer, function->kind);
+    if (function->kind == WEIVEL_STANDARD_FUNCTION_BYTES) {
+        answer_string(answer, "bytes");
     } else {
-        answer_string(answer, kind);
+        answer_int(answer, function->kind);
+    }
+    answer_end_object(answer);
+}
+
+static void write_functions(answer_writer *answer, const weivel_standard_library_service *service) {
+    size_t function;
+    answer_key(answer, "functions");
+    answer_begin_array(answer);
+    for (function = 0; function < service->function_count; function++) {
+        write_function(answer, &service->functions[function]);
+    }
+    answer_end_array(answer);
+}
+
+/** A service without functions serves a table, which is all the standard says of its kind. */
+static void write_service(answer_writer *answer, const weivel_standard_library_service *service) {
+    answer_begin_object(answer);
+    answer_key(answer, "id");
+    answer_string(answer, service->id);
+    answer_key(answer, "revision");
+    answer_int(answer, service->revision);
+    if (service->host_only) {
+        answer_key(answer, "hostOnly");
+        answer_bool(answer, 1);
+    }
+    if (service->function_count == 0) {
+        answer_key(answer, "kind");
+        answer_string(answer, "definition");
+    } else {
+        write_functions(answer, service);
     }
     answer_end_object(answer);
 }
 
 static void write_services(answer_writer *answer, const weivel_standard_library *library) {
     size_t service;
-    size_t function;
     answer_begin_array(answer);
     for (service = 0; service < library->service_count; service++) {
-        answer_begin_object(answer);
-        answer_key(answer, "id");
-        answer_string(answer, library->services[service].id);
-        answer_key(answer, "revision");
-        answer_int(answer, library->services[service].revision);
-        if (library->services[service].host_only) {
-            answer_key(answer, "hostOnly");
-            answer_bool(answer, 1);
-        }
-        answer_key(answer, "functions");
-        answer_begin_array(answer);
-        for (function = 0; function < library->services[service].function_count; function++) {
-            write_function(answer, &library->services[service].functions[function]);
-        }
-        answer_end_array(answer);
-        if (library->descriptions[service] != NULL) {
-            answer_key(answer, "description");
-            answer_string(answer, library->descriptions[service]);
-        }
-        answer_end_object(answer);
+        write_service(answer, &library->services[service]);
     }
     answer_end_array(answer);
+}
+
+static void write_contract(answer_writer *answer, const char *id_key, const char *id, uint32_t revision) {
+    answer_begin_object(answer);
+    answer_key(answer, id_key);
+    answer_string(answer, id);
+    answer_key(answer, "revision");
+    answer_int(answer, revision);
+    answer_end_object(answer);
 }
 
 static void write_contracts(answer_writer *answer, const weivel_standard_library *library) {
     size_t contract;
     answer_begin_array(answer);
     for (contract = 0; contract < library->contract_count; contract++) {
-        answer_begin_object(answer);
-        answer_key(answer, "capability");
-        answer_string(answer, library->contracts[contract].capability);
-        answer_key(answer, "description");
-        answer_string(answer, library->contracts[contract].description);
-        answer_key(answer, "revision");
-        answer_int(answer, library->contracts[contract].revision);
-        answer_end_object(answer);
+        write_contract(answer, "capability", library->contracts[contract].capability,
+                       library->contracts[contract].revision);
+    }
+    answer_end_array(answer);
+}
+
+static void write_made_at_run_time(answer_writer *answer, const weivel_standard_library *library) {
+    size_t made;
+    answer_begin_array(answer);
+    for (made = 0; made < library->made_at_run_time_count; made++) {
+        write_contract(answer, "id", library->made_at_run_time[made].id, library->made_at_run_time[made].revision);
     }
     answer_end_array(answer);
 }
@@ -94,10 +105,14 @@ static int write_reading(answer_writer *answer, weivel_status status, const weiv
     if (status == WEIVEL_STATUS_OK) {
         answer_key(answer, "release");
         answer_text_or_null(answer, library->release);
+        answer_key(answer, "describedBy");
+        answer_text_or_null(answer, library->described_by);
         answer_key(answer, "services");
         write_services(answer, library);
         answer_key(answer, "contracts");
         write_contracts(answer, library);
+        answer_key(answer, "madeAtRunTime");
+        write_made_at_run_time(answer, library);
     }
     answer_key(answer, "path");
     answer_text_or_null(answer, refusal->path);

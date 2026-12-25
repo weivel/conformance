@@ -6,17 +6,11 @@
     "declaration": {
       "importName": "echo",
       "version": "0.2.0",
+      "describedBy": "echo_contracts",
       "services": [
         {
           "id": "echo",
-          "description": "echo_service_description",
-          "functions": [
-            {
-              "name": "definition",
-              "symbol": "echo_service_definition",
-              "kind": "definition"
-            }
-          ]
+          "kind": "definition"
         }
       ]
     }

@@ -1,0 +1,25 @@
+{
+  "id": "library/refuses-a-table-without-a-text",
+  "op": "library",
+  "covers": "12.6",
+  "given": {
+    "declaration": {
+      "importName": "echo",
+      "version": "0.2.0",
+      "services": [
+        {
+          "id": "echo",
+          "revision": 1,
+          "kind": "definition"
+        }
+      ]
+    }
+  },
+  "then": {
+    "read": false,
+    "path": "describedBy",
+    "refusal": {
+      "code": "missing_field"
+    }
+  }
+}

@@ -3,8 +3,8 @@
 
 /**
  * @file
- * The world step a game ticks for each of its bodies every frame, as a plugin contract: described by weivel-describe
- * into the shared library `weivel_conformance_tick_world`, which also carries the one provider, so the tick
+ * The world step a game ticks for each of its bodies every frame, as a plugin contract: described in the text of
+ * the shared library `weivel_conformance_tick_world`, which also carries the one provider, so the tick
  * benchmark calls the same step through the definition it answers, through a driver in another process, and directly.
  */
 
@@ -23,7 +23,7 @@
 #define TICK_WORLD_API __attribute__((visibility("default")))
 #endif
 
-/** The world's physics and terrain, one body a call. First shape ends at `step`. */
+/** The world's physics and terrain, one body a call. First shape ends at `step`. @revision 1 */
 typedef struct tick_world {
     uint32_t size;
     void *context;
@@ -39,6 +39,7 @@ typedef struct tick_world {
                           double *next_x, double *next_y, double *next_velocity_x, double *next_velocity_y);
 } tick_world;
 
+/** The contract's description, read once from the library's text; NULL when memory ran out. */
 TICK_WORLD_API const weivel_standard_description *tick_world_description(void);
 
 /** The provider the library serves, whose `step` is the library's own copy of tick_world_step. */

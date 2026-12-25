@@ -1,0 +1,32 @@
+{
+  "id": "library/refuses-an-id-in-two-lists",
+  "op": "library",
+  "covers": "12.6",
+  "given": {
+    "declaration": {
+      "importName": "echo",
+      "version": "0.2.0",
+      "describedBy": "echo_contracts",
+      "services": [
+        {
+          "id": "echo",
+          "revision": 1,
+          "kind": "definition"
+        }
+      ],
+      "madeAtRunTime": [
+        {
+          "id": "echo",
+          "revision": 1
+        }
+      ]
+    }
+  },
+  "then": {
+    "read": false,
+    "path": "madeAtRunTime[0].id",
+    "refusal": {
+      "code": "duplicate"
+    }
+  }
+}

@@ -13,8 +13,8 @@
           "revision": 1,
           "functions": [
             {
-              "name": "definition",
-              "symbol": "echo_service_definition",
+              "name": "echo",
+              "symbol": "echo_echo",
               "kind": "struct"
             }
           ]

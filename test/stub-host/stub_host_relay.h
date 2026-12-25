@@ -74,7 +74,4 @@ typedef struct stub_host_relay {
     void (*release_refusal)(void *context, weivel_standard_service_refusal *refusal);
 } stub_host_relay;
 
-/** The relay contract's description, written by weivel-describe. */
-STUB_HOST_API const weivel_standard_description *stub_host_relay_description(void);
-
 #endif

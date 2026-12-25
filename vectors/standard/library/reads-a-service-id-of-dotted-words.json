@@ -6,35 +6,25 @@
     "declaration": {
       "importName": "echo",
       "version": "0.2.0",
+      "describedBy": "echo_contracts",
       "services": [
         {
           "id": "weivel.host",
           "revision": 1,
-          "functions": [
-            {
-              "name": "definition",
-              "symbol": "echo_service_definition",
-              "kind": "definition"
-            }
-          ]
+          "kind": "definition"
         }
       ]
     }
   },
   "then": {
     "read": true,
+    "describedBy": "echo_contracts",
     "services": {
       "equals": [
         {
           "id": "weivel.host",
           "revision": 1,
-          "functions": [
-            {
-              "name": "definition",
-              "symbol": "echo_service_definition",
-              "kind": "definition"
-            }
-          ]
+          "kind": "definition"
         }
       ]
     },
