@@ -84,3 +84,4 @@ set_tests_properties(standard_sits_its_vectors PROPERTIES TIMEOUT 300)
 
 add_subdirectory(checks)
 add_subdirectory(benchmarks)
+add_subdirectory(proof)

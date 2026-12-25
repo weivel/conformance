@@ -1,0 +1,92 @@
+weivel-contracts 1
+contract example.words 1
+  answered-by words_table_of
+definition words_table 10
+operation words_table count status
+  parameter context context input none - - -
+  parameter text text input none - - -
+  parameter answer pointer answer struct words_count - release_count
+  parameter refusal pointer refusal struct words_refusal - release_refusal
+operation words_table add status
+  parameter context context input none - - -
+  parameter weights array input struct words_weight weight_count -
+  parameter weight_count size input none - - -
+  parameter sum pointer answer struct words_weight - -
+operation words_table raise status
+  parameter context context input none - - -
+  parameter narrow u32 input none - - -
+  parameter wide u64 input none - - -
+  parameter negative i64 input none - - -
+  parameter real f64 input none - - -
+  parameter place size input none - - -
+  parameter narrow_raised u32 answer none - - -
+  parameter wide_raised u64 answer none - - -
+  parameter negative_raised i64 answer none - - -
+  parameter real_raised f64 answer none - - -
+  parameter place_raised size answer none - - -
+operation words_table name_order status
+  parameter context context input none - - -
+  parameter order u32 input none words_order - -
+  parameter name text answer none - - -
+operation words_table begins status
+  parameter context context input none - - -
+  parameter text text input none - - -
+  parameter part text input none - - -
+  parameter answer u32 answer none - - -
+operation words_table ends status
+  parameter context context input none - - -
+  parameter text text input none - - -
+  parameter part text input none - - -
+  parameter answer u32 answer none - - -
+operation words_table letter status
+  parameter context context input none - - -
+  parameter text text input none - - -
+  parameter at u64 input none - - -
+  parameter letter u32 answer none - - -
+  parameter refusal pointer refusal struct words_refusal - release_refusal
+operation words_table tell status
+  parameter context context input none - - -
+  parameter text text input none - - -
+  parameter listener definition input none words_listener - -
+  parameter told u64 answer none - - -
+  borrows
+operation words_table release_count nothing
+  parameter context context input none - - -
+  parameter answer pointer answer struct words_count - -
+operation words_table release_refusal nothing
+  parameter context context input none - - -
+  parameter refusal pointer refusal struct words_refusal - -
+struct words_table words_count sized 6
+  member size u32 none - - -
+  member words u64 none - - -
+  member longest text none - - -
+  member lengths array u32 - length_count -
+  member length_count size none - - -
+  member storage storage none - - -
+struct words_table words_weight unsized 0
+  member narrow u32 none - - -
+  member wide u64 none - - -
+  member negative i64 none - - -
+  member real f64 none - - -
+  member place size none - - -
+  member name text none - - -
+struct words_table words_refusal sized 4
+  member size u32 none - - -
+  member detail text none - - -
+  member fix text none - - -
+  member storage storage none - - -
+struct words_table words_table sized 2
+  member size u32 none - - -
+  member context context none - - -
+enum words_table words_order
+  entry WORDS_ASCENDING 1
+  entry WORDS_DESCENDING 2
+definition words_listener 1
+operation words_listener hear status
+  parameter context context input none - - -
+  parameter word text input none - - -
+  parameter at u64 input none - - -
+struct words_listener words_listener sized 2
+  member size u32 none - - -
+  member context context none - - -
+end 91

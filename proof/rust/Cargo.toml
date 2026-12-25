@@ -1,0 +1,17 @@
+[package]
+name = "words"
+version = "1.0.0"
+edition = "2024"
+rust-version = "1.100"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+test = false
+
+[[bin]]
+name = "words_layout"
+path = "src/layout.rs"
+test = false
+
+[workspace]

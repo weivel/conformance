@@ -1,0 +1,6 @@
+{
+  "importName": "words",
+  "version": "1.0.0",
+  "describedBy": "words_contracts",
+  "services": [{ "id": "example.words", "revision": 1, "kind": "definition" }]
+}

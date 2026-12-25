@@ -2,6 +2,7 @@ The conformance kit is weivel's exam: the one place that says what every weivel 
 
 - [benchmarks.md](benchmarks.md) - the core control call benchmark, the language benchmark rows, and every budget file's format and provenance
 - [checks.md](checks.md) - the five drift checks: their command lines, and what each allows, refuses and skips
+- [proof.md](proof.md) - one small library written in several languages from one text, and the program that cannot tell them apart
 - [runner/](runner/) - the runner and adapter contract: what each op is given and answers, and what a result means
 - [source/](source/) - the source mirror: one doc per source folder that holds code, and at its root how to build, test and run the kit
 - [vectors/](vectors/) - what a vector is, its tiers, what `then` can assert, and the layer vectors each language must witness
