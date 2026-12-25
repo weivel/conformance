@@ -241,20 +241,29 @@ static weivel_status letter(void *context, const char *text, uint64_t at, uint32
     return WEIVEL_STATUS_OK;
 }
 
+/** An answer is filled on ok alone, so `told` stays as it is when the listener stops. */
 static weivel_status tell_each(const words_listener *listener, const char *text, char *word, uint64_t *told) {
+    uint64_t heard = 0;
     const char *found;
     size_t length;
     while ((found = next_word(&text, &length)) != NULL) {
         weivel_status status;
         memcpy(word, found, length);
         word[length] = '\0';
-        status = listener->hear(listener->context, word, *told);
+        status = listener->hear(listener->context, word, heard);
         if (status != WEIVEL_STATUS_OK) {
             return status;
         }
-        (*told)++;
+        heard++;
     }
-    return listener->finish == NULL ? WEIVEL_STATUS_OK : listener->finish(listener->context, *told);
+    if (listener->finish != NULL) {
+        weivel_status status = listener->finish(listener->context, heard);
+        if (status != WEIVEL_STATUS_OK) {
+            return status;
+        }
+    }
+    *told = heard;
+    return WEIVEL_STATUS_OK;
 }
 
 /** The listener's `size` says which functions it has: one it was built without is NULL in our copy, and not called. */
@@ -274,7 +283,6 @@ static weivel_status tell(void *context, const char *text, const words_listener 
     if (word == NULL) {
         return WEIVEL_STATUS_OUT_OF_MEMORY;
     }
-    *told = 0;
     status = tell_each(&own, text, word, told);
     free(word);
     return status;

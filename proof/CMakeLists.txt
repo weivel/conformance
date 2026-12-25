@@ -25,7 +25,8 @@ foreach(language IN LISTS PROOF_LANGUAGES)
         list(APPEND finished ${folder}/finished/library.json)
         add_test(NAME proof_${name}
             COMMAND ${CMAKE_COMMAND} -DPLANT=${plant} -DFOLDER=${folder}/finished
-                -DTEXT=${CMAKE_CURRENT_SOURCE_DIR}/words.contracts -DLIBRARY=$<TARGET_FILE:weivel-library>
+                -DTEXT=${CMAKE_CURRENT_SOURCE_DIR}/words.contracts
+                -DCALLS=${CMAKE_CURRENT_SOURCE_DIR}/words.calls -DLIBRARY=$<TARGET_FILE:weivel-library>
                 -DCHECK=$<TARGET_FILE:proof_check> -P ${CMAKE_CURRENT_SOURCE_DIR}/judge.cmake)
         set_tests_properties(proof_${name} PROPERTIES TIMEOUT 60)
     endforeach()

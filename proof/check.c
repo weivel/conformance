@@ -1,8 +1,8 @@
 /**
- * `proof_check <library.json> <library>` is given a finished library, calls every operation of its contract through the
- * description it carries, and compares the answers. It stands where a stranger's host does: it uses the standard's
- * public functions alone, has no header of the library, and is not told what language the library was written in. It
- * finds each operation, parameter, struct and member by name in the description.
+ * `proof_check <library.json> <library>` stands where a stranger's host does: with the standard's public functions alone
+ * it opens a finished library, reads the text it carries, binds the table and calls it. It has no header of the library
+ * and is not told what language it was written in. What every operation answers is `weivel-library call`'s to compare
+ * (words.calls); here is what that cannot show, since it holds one answer at a time: two held at once.
  */
 #if !defined(_WIN32)
 #define _POSIX_C_SOURCE 200809L
@@ -24,7 +24,6 @@
 #endif
 
 #include "weivel/calls.h"
-#include "weivel/closures.h"
 #include "weivel/contracts.h"
 #include "weivel/library.h"
 
@@ -32,7 +31,6 @@
 #define MOST_PARAMETERS 16
 #define NO_OPERATION ((size_t)-1)
 #define ROOM_BYTES 256
-#define GUARD 0xA5
 
 typedef void (*any_function)(void);
 typedef const char *(*text_function)(void);
@@ -55,7 +53,6 @@ typedef struct bound {
     description_t *description;
     const void *table;
     weivel_standard_calls *calls;
-    unsigned char called[64];
 } bound;
 
 /** Room for any struct of the contract, laid out by its description alone. */
@@ -100,8 +97,6 @@ static void *member(description_t *description, const char *type, void *base, co
 
 #define KIND_u32 WEIVEL_STANDARD_DESCRIBED_U32
 #define KIND_u64 WEIVEL_STANDARD_DESCRIBED_U64
-#define KIND_i64 WEIVEL_STANDARD_DESCRIBED_I64
-#define KIND_f64 WEIVEL_STANDARD_DESCRIBED_F64
 #define KIND_size WEIVEL_STANDARD_DESCRIBED_SIZE
 #define KIND_text WEIVEL_STANDARD_DESCRIBED_TEXT
 #define KIND_array WEIVEL_STANDARD_DESCRIBED_ARRAY
@@ -109,45 +104,15 @@ static void *member(description_t *description, const char *type, void *base, co
     (*(ctype *)member((words)->description, type, base, name, KIND_##kind))
 #define TEXT_IN(words, type, base, name) MEMBER(words, const char *, text, type, base, name)
 
-/** An empty answer of a caller that knows `size` bytes of the struct, and guard bytes behind it. */
-static room empty_of(const bound *words, const char *type, size_t size) {
+static room empty(const bound *words, const char *type) {
     room answer;
-    memset(&answer, GUARD, sizeof answer);
-    if (size > sizeof answer / 2) {
+    size_t size = type_of(words->description, type)->size;
+    if (size > sizeof answer) {
         give_up("this program has no room for the struct", type);
     }
-    memset(&answer, 0, size);
+    memset(&answer, 0, sizeof answer);
     MEMBER(words, uint32_t, u32, type, &answer, "size") = (uint32_t)size;
     return answer;
-}
-
-static room empty(const bound *words, const char *type) {
-    return empty_of(words, type, type_of(words->description, type)->size);
-}
-
-/** Whether nothing was written behind the `size` bytes the caller owns, and its `size` still says so. */
-static int is_kept_within(const bound *words, const char *type, room *answer, size_t size) {
-    size_t at;
-    for (at = size; at < sizeof answer->bytes; at++) {
-        if (answer->bytes[at] != GUARD) {
-            return 0;
-        }
-    }
-    return MEMBER(words, uint32_t, u32, type, answer, "size") == size;
-}
-
-/** Whether every member the caller has of a released answer, but its `size`, is empty again. */
-static int is_emptied(const bound *words, const char *type, const room *answer, size_t size) {
-    static const unsigned char NOTHING[ROOM_BYTES] = {0};
-    type_t *found = type_of(words->description, type);
-    size_t at;
-    for (at = 1; at < found->member_count; at++) {
-        const weivel_standard_described_member *held = &found->members[at];
-        if (held->offset + held->size <= size && memcmp(answer->bytes + held->offset, NOTHING, held->size) != 0) {
-            return 0;
-        }
-    }
-    return 1;
 }
 
 /* Calls by name. */
@@ -193,7 +158,6 @@ static weivel_status call(bound *words, const char *name, ...) {
     }
     va_end(given);
     CHECK(weivel_standard_calls_invoke(words->calls, words->table, index, arguments, &answered) == WEIVEL_STATUS_OK);
-    words->called[index % sizeof words->called] = 1;
     return answered;
 }
 
@@ -202,17 +166,6 @@ static int says(const char *text, const char *expected) {
 }
 
 /* The operations. */
-
-/** A refusal says what is wrong and what to do, and its release leaves it empty. */
-static void refuses_with(bound *words, weivel_status status, room *refusal, const char *detail, const char *fix) {
-    size_t size = type_of(words->description, "words_refusal")->size;
-    void *place = refusal;
-    CHECK(status == WEIVEL_STATUS_REFUSED);
-    CHECK(says(TEXT_IN(words, "words_refusal", refusal, "detail"), detail));
-    CHECK(says(TEXT_IN(words, "words_refusal", refusal, "fix"), fix));
-    CHECK(call(words, "release_refusal", "refusal", &place, NULL) == WEIVEL_STATUS_OK);
-    CHECK(is_emptied(words, "words_refusal", refusal, size) && is_kept_within(words, "words_refusal", refusal, size));
-}
 
 static weivel_status count(bound *words, const char *text, room *into, room *refusal) {
     void *answer = into;
@@ -234,35 +187,6 @@ static void holds_the_count(bound *words, room *answer) {
     CHECK(lengths != NULL && memcmp(lengths, LENGTHS, sizeof LENGTHS) == 0);
 }
 
-/**
- * A caller of `size` bytes: one built before the struct grew, one of today, or one built after it grew again. The
- * library fills and frees what the caller has, writes nothing behind it, and leaves its `size` alone.
- */
-static void counts_for_a_caller_of(bound *words, size_t size) {
-    room answer = empty_of(words, "words_count", size);
-    CHECK(count(words, "  to call every   one ", &answer, NULL) == WEIVEL_STATUS_OK);
-    holds_the_count(words, &answer);
-    CHECK(is_kept_within(words, "words_count", &answer, size));
-    release_count(words, &answer);
-    CHECK(is_emptied(words, "words_count", &answer, size) && is_kept_within(words, "words_count", &answer, size));
-    release_count(words, &answer);
-    CHECK(is_kept_within(words, "words_count", &answer, size));
-}
-
-static void serves_callers_of_every_age(bound *words) {
-    type_t *type = type_of(words->description, "words_count");
-    room answer = empty(words, "words_count");
-    CHECK(type->first_shape < type->size);
-    counts_for_a_caller_of(words, type->first_shape);
-    counts_for_a_caller_of(words, type->size);
-    counts_for_a_caller_of(words, type->size + 16);
-    CHECK(count(words, "to call", &answer, NULL) == WEIVEL_STATUS_OK);
-    CHECK(says(TEXT_IN(words, "words_count", &answer, "shortest"), "to"));
-    release_count(words, &answer);
-    answer = empty_of(words, "words_count", type->first_shape - sizeof(void *));
-    CHECK(count(words, "to call", &answer, NULL) == WEIVEL_STATUS_MALFORMED);
-}
-
 /** Two answers held at once are each their own, and one still held is not filled again. */
 static void keeps_each_answer(bound *words) {
     room first = empty(words, "words_count");
@@ -277,230 +201,19 @@ static void keeps_each_answer(bound *words) {
     release_count(words, &first);
 }
 
-static void refuses_a_text_without_words(bound *words) {
-    room answer = empty(words, "words_count");
-    room refusal = empty(words, "words_refusal");
-    refuses_with(words, count(words, "   ", &answer, &refusal), &refusal, "the text holds no word",
-                 "hand in a text with a word");
-    CHECK(count(words, "   ", &answer, NULL) == WEIVEL_STATUS_REFUSED);
-}
-
-static void stands_nothing_handed_in(bound *words) {
-    void *nothing = NULL;
-    room answer = empty(words, "words_count");
-    CHECK(count(words, NULL, &answer, NULL) == WEIVEL_STATUS_MALFORMED);
-    CHECK(count(words, "a word", NULL, NULL) == WEIVEL_STATUS_MALFORMED);
-    CHECK(call(words, "release_count", "answer", &nothing, NULL) == WEIVEL_STATUS_OK);
-    CHECK(call(words, "release_refusal", "refusal", &nothing, NULL) == WEIVEL_STATUS_OK);
-}
-
-static void write_weight(const bound *words, void *weight, uint32_t narrow, uint64_t wide, int64_t negative,
-                         double real, size_t place, const char *name) {
-    MEMBER(words, uint32_t, u32, "words_weight", weight, "narrow") = narrow;
-    MEMBER(words, uint64_t, u64, "words_weight", weight, "wide") = wide;
-    MEMBER(words, int64_t, i64, "words_weight", weight, "negative") = negative;
-    MEMBER(words, double, f64, "words_weight", weight, "real") = real;
-    MEMBER(words, size_t, size, "words_weight", weight, "place") = place;
-    TEXT_IN(words, "words_weight", weight, "name") = name;
-}
-
-static void adds_weights(bound *words) {
-    type_t *type = type_of(words->description, "words_weight");
-    room weights;
-    room sum;
-    void *given = &weights;
-    void *answer = &sum;
-    size_t weight_count = 3;
-    memset(&weights, 0, sizeof weights);
-    memset(&sum, 0xff, sizeof sum);
-    if (type->size * weight_count > sizeof weights) {
-        give_up("this program has no room for three of", "words_weight");
-    }
-    write_weight(words, weights.bytes, 1, UINT64_C(0x100000000), -5, 0.5, 7, "first");
-    write_weight(words, weights.bytes + type->size, 20, UINT64_C(0x200000000), 3, 0.25, 70, "second");
-    write_weight(words, weights.bytes + 2 * type->size, 300, 4, INT64_C(-0x100000000), 8, 700, "third");
-    CHECK(call(words, "add", "weights", &given, "weight_count", &weight_count, "sum", &answer, NULL) ==
-          WEIVEL_STATUS_OK);
-    CHECK(MEMBER(words, uint32_t, u32, "words_weight", &sum, "narrow") == 321);
-    CHECK(MEMBER(words, uint64_t, u64, "words_weight", &sum, "wide") == UINT64_C(0x300000004));
-    CHECK(MEMBER(words, int64_t, i64, "words_weight", &sum, "negative") == INT64_C(-0x100000002));
-    CHECK(MEMBER(words, double, f64, "words_weight", &sum, "real") == 8.75);
-    CHECK(MEMBER(words, size_t, size, "words_weight", &sum, "place") == 777);
-    CHECK(says(TEXT_IN(words, "words_weight", &sum, "name"), "third"));
-}
-
-static void raises_each_number(bound *words) {
-    uint32_t narrow = 7;
-    uint64_t wide = UINT64_C(0xfffffffff);
-    int64_t negative = INT64_C(-0x100000000);
-    double real = 0.5;
-    size_t place = 41;
-    uint32_t narrow_raised = 0;
-    uint64_t wide_raised = 0;
-    int64_t negative_raised = 0;
-    double real_raised = 0;
-    size_t place_raised = 0;
-    void *answers[] = {&narrow_raised, &wide_raised, &negative_raised, &real_raised, &place_raised};
-    CHECK(call(words, "raise", "narrow", &narrow, "wide", &wide, "negative", &negative, "real", &real, "place", &place,
-               "narrow_raised", &answers[0], "wide_raised", &answers[1], "negative_raised", &answers[2], "real_raised",
-               &answers[3], "place_raised", &answers[4], NULL) == WEIVEL_STATUS_OK);
-    CHECK(narrow_raised == 8 && wide_raised == UINT64_C(0x1000000000) && negative_raised == INT64_C(-0xffffffff));
-    CHECK(real_raised == 1.5 && place_raised == 42);
-}
-
-static uint32_t order_named(description_t *description, const char *name) {
-    size_t at;
-    for (at = 0; description->enum_count == 1 && at < description->enums[0].entry_count; at++) {
-        if (strcmp(description->enums[0].entries[at].name, name) == 0) {
-            return description->enums[0].entries[at].number;
-        }
-    }
-    give_up("the contract holds no order", name);
-    return 0;
-}
-
-static void names_an_order(bound *words) {
-    uint32_t order = order_named(words->description, "WORDS_DESCENDING");
-    const char *name = NULL;
-    void *answer = &name;
-    CHECK(call(words, "name_order", "order", &order, "name", &answer, NULL) == WEIVEL_STATUS_OK &&
-          says(name, "descending"));
-    order = order_named(words->description, "WORDS_ASCENDING");
-    CHECK(call(words, "name_order", "order", &order, "name", &answer, NULL) == WEIVEL_STATUS_OK &&
-          says(name, "ascending"));
-    order = 9;
-    CHECK(call(words, "name_order", "order", &order, "name", &answer, NULL) == WEIVEL_STATUS_NONE);
-}
-
-static uint32_t compares(bound *words, const char *operation, const char *text, const char *part) {
-    uint32_t answered = 9;
-    void *answer = &answered;
-    CHECK(call(words, operation, "text", &text, "part", &part, "answer", &answer, NULL) == WEIVEL_STATUS_OK);
-    return answered;
-}
-
-/** Two operations of the same kinds, each taking two texts, which nothing but the answers tells apart. */
-static void tells_the_beginning_from_the_end(bound *words) {
-    CHECK(compares(words, "begins", "one two", "one") == 1);
-    CHECK(compares(words, "begins", "one two", "two") == 0);
-    CHECK(compares(words, "ends", "one two", "one") == 0);
-    CHECK(compares(words, "ends", "one two", "two") == 1);
-}
-
-static void reads_a_letter(bound *words) {
-    const char *text = "abc";
-    uint64_t at = 2;
-    uint32_t answered = 0;
-    void *answer = &answered;
-    room refusal = empty(words, "words_refusal");
-    void *refused = &refusal;
-    CHECK(call(words, "letter", "text", &text, "at", &at, "letter", &answer, "refusal", &refused, NULL) ==
-              WEIVEL_STATUS_OK &&
-          answered == 'c');
-    at = 3;
-    refuses_with(words, call(words, "letter", "text", &text, "at", &at, "letter", &answer, "refusal", &refused, NULL),
-                 &refusal, "the text ends before that place", "ask for a place inside the text");
-}
-
-/* The table handed in. */
-
-/** What the listener heard, and from which word on it wants no more. */
-typedef struct heard {
-    description_t *description;
-    char words[64];
-    uint64_t next;
-    uint64_t stops_at;
-    uint64_t finished_after;
-} heard;
-
-#define NOT_FINISHED UINT64_MAX
-
-static weivel_status hear(heard *into, const char *word, uint64_t at) {
-    size_t used = strlen(into->words);
-    CHECK(at == into->next);
-    if (at == into->stops_at) {
-        return WEIVEL_STATUS_NONE;
-    }
-    into->next++;
-    snprintf(into->words + used, sizeof into->words - used, "%s.", word);
-    return WEIVEL_STATUS_OK;
-}
-
-static weivel_status listen(void *context, size_t index, void **arguments) {
-    heard *into = context;
-    const weivel_standard_described_operation *operation = &into->description->operations[index];
-    if (strcmp(operation->name, "hear") == 0) {
-        return hear(into, *(const char **)arguments[place_of(operation, "word")],
-                    *(uint64_t *)arguments[place_of(operation, "at")]);
-    }
-    into->finished_after = *(uint64_t *)arguments[place_of(operation, "told")];
-    return WEIVEL_STATUS_OK;
-}
-
-static weivel_status tell(bound *words, const void *listener, heard *into, uint64_t stops_at, uint64_t *told) {
-    const char *text = "to be  heard";
-    void *answer = told;
-    into->words[0] = '\0';
-    into->next = 0;
-    into->stops_at = stops_at;
-    into->finished_after = NOT_FINISHED;
-    return call(words, "tell", "text", &text, "listener", &listener, "told", &answer, NULL);
-}
-
-/** A listener built before `finish` was added, its `size` ending there, is served without it. */
-static void serves_an_older_listener(bound *words, const void *listener, heard *into) {
-    type_t *type = type_of(into->description, "words_listener");
-    room older;
-    uint64_t told = 9;
-    memset(&older, GUARD, sizeof older);
-    memcpy(&older, listener, type->first_shape);
-    *(uint32_t *)member(into->description, "words_listener", &older, "size", KIND_u32) = (uint32_t)type->first_shape;
-    CHECK(tell(words, &older, into, 9, &told) == WEIVEL_STATUS_OK);
-    CHECK(told == 3 && says(into->words, "to.be.heard.") && into->finished_after == NOT_FINISHED);
-}
-
-static void calls_a_table_handed_in(bound *words) {
-    heard into = {NULL, "", 0, 0, 0};
-    uint64_t told = 9;
-    weivel_standard_closures *made = NULL;
-    const void *listener = NULL;
-    if (words->description->definition_count != 1) {
-        give_up("the contract nests no", "words_listener");
-    }
-    into.description = words->description->definitions[0];
-    if (weivel_standard_closures_make(into.description, listen, &into, NULL, &made, &listener) != WEIVEL_STATUS_OK) {
-        give_up("no table could be made of", "words_listener");
-    }
-    CHECK(tell(words, listener, &into, 9, &told) == WEIVEL_STATUS_OK);
-    CHECK(told == 3 && says(into.words, "to.be.heard.") && into.finished_after == 3);
-    CHECK(tell(words, listener, &into, 1, &told) == WEIVEL_STATUS_NONE);
-    CHECK(told == 1 && says(into.words, "to.") && into.finished_after == NOT_FINISHED);
-    serves_an_older_listener(words, listener, &into);
-    weivel_standard_closures_release(made);
-}
-
-static void every_operation_was_called(const bound *words) {
-    size_t at;
-    for (at = 0; at < words->description->operation_count; at++) {
-        if (!words->called[at % sizeof words->called]) {
-            fprintf(stderr, "`%s` was never called\n", words->description->operations[at].name);
-            failures++;
-        }
-    }
+/** One call whose arguments and answer tell it from any other, so binding is proven and not opening alone. */
+static void calls_one_operation(bound *words) {
+    const char *text = "one two";
+    const char *part = "one";
+    uint32_t begins = 9;
+    void *answer = &begins;
+    CHECK(call(words, "begins", "text", &text, "part", &part, "answer", &answer, NULL) == WEIVEL_STATUS_OK);
+    CHECK(begins == 1);
 }
 
 static void check_answers(bound *words) {
-    serves_callers_of_every_age(words);
+    calls_one_operation(words);
     keeps_each_answer(words);
-    refuses_a_text_without_words(words);
-    stands_nothing_handed_in(words);
-    adds_weights(words);
-    raises_each_number(words);
-    names_an_order(words);
-    tells_the_beginning_from_the_end(words);
-    reads_a_letter(words);
-    calls_a_table_handed_in(words);
-    every_operation_was_called(words);
 }
 
 /* The library, opened as a host opens one. */
@@ -602,7 +315,7 @@ int main(int argument_count, char **arguments) {
     weivel_standard_library declaration = WEIVEL_INIT(weivel_standard_library);
     weivel_standard_contracts *contracts;
     const weivel_standard_contract *contract;
-    bound words = {NULL, NULL, NULL, {0}};
+    bound words = {NULL, NULL, NULL};
     void *module;
     if (argument_count != 3) {
         fprintf(stderr, "usage: proof_check <library.json> <library>\n");
@@ -622,7 +335,7 @@ int main(int argument_count, char **arguments) {
     weivel_standard_contracts_release(contracts);
     weivel_standard_library_release(&declaration);
     if (failures == 0) {
-        printf("every operation of `%s` answers as its contract says\n", CONTRACT);
+        printf("`%s` is bound and called\n", CONTRACT);
     }
     return failures == 0 ? 0 : 1;
 }

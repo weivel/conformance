@@ -1,12 +1,14 @@
 # -DPLANT=<none|members|functions|arguments|age> -DFOLDER=<what build.cmake left> -DTEXT=<words.contracts>
-# -DLIBRARY=<weivel-library> -DCHECK=<proof_check>
+# -DCALLS=<words.calls> -DLIBRARY=<weivel-library> -DCHECK=<proof_check>
 #
 # Judges a finished library by the three things an author has, in their order: `weivel-library check`, the layout test
-# and a program calling every operation. A library without a fault passes all; two members in each other's place are
-# found by the layout test and not before; two functions of one shape in each other's place, or two arguments of one
-# kind in the text, by the calls alone. A text of an earlier build than the table is found by the check, and refused by
-# the program as well, which stands where a host does and would crash. What finds a fault must say so: a program that
-# crashed has found nothing.
+# and `weivel-library call`, which runs words.calls for a caller of today, an older and a newer one. Then a program that
+# stands where a stranger's host does binds the library with the standard's public functions alone.
+#
+# A library without a fault passes all. Two members in each other's place are found by the layout test and not before;
+# two functions of one shape in each other's place, or two arguments of one kind in the text, by the calls alone. A text
+# of an earlier build than the table is found by the check, and refused by the stranger's host as well, which would crash
+# otherwise. What finds a fault must say so: a program that crashed has found nothing.
 
 cmake_minimum_required(VERSION 3.15)
 
@@ -15,8 +17,8 @@ set(first_to_find_functions calls)
 set(first_to_find_arguments calls)
 set(first_to_find_age check)
 set(finding_of_members "member words_refusal detail")
-set(finding_of_functions "CHECK failed: compares")
-set(finding_of_arguments "CHECK failed: compares")
+set(finding_of_functions "example.words begins: `answer` is 0, and 1 was expected")
+set(finding_of_arguments "example.words begins: `answer` is 0, and 1 was expected")
 set(finding_of_age "size")
 
 function(judge step code words)
@@ -71,6 +73,21 @@ function(compare_layouts code_out words_out)
 endfunction()
 
 function(call_everything code_out words_out)
+    set(all "")
+    set(worst 0)
+    foreach(caller "" "--caller;older" "--caller;newer")
+        execute_process(COMMAND ${LIBRARY} call ${caller} ${FOLDER}/library.json ${CALLS} RESULT_VARIABLE code
+            OUTPUT_VARIABLE printed ERROR_VARIABLE printed)
+        string(APPEND all "${printed}")
+        if(NOT code STREQUAL "0")
+            set(worst "${code}")
+        endif()
+    endforeach()
+    set(${code_out} "${worst}" PARENT_SCOPE)
+    set(${words_out} "${all}" PARENT_SCOPE)
+endfunction()
+
+function(bind_as_a_stranger code_out words_out)
     file(GLOB library ${FOLDER}/*words.*)
     execute_process(COMMAND ${CHECK} ${FOLDER}/library.json ${library} RESULT_VARIABLE code OUTPUT_VARIABLE printed
         ERROR_VARIABLE printed)
@@ -89,8 +106,9 @@ endif()
 if(NOT is_found)
     call_everything(code printed)
     judge(calls "${code}" "${printed}")
-elseif(PLANT STREQUAL "age")
-    call_everything(code printed)
-    set(first_to_find_age calls)
-    judge(calls "${code}" "${printed}")
+endif()
+if(NOT is_found OR PLANT STREQUAL "age")
+    bind_as_a_stranger(code printed)
+    set(first_to_find_age host)
+    judge(host "${code}" "${printed}")
 endif()

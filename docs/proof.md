@@ -22,10 +22,13 @@ gets: the shared library with its `library.json`. `proof/judge.cmake` then goes 
 1. `weivel-library check`, which compares the library, its text and its declaration.
 2. The layout test. Each folder has a small program printing where its compiler put every member and function, and the
    list must be the one `weivel-library layout` computes from the text.
-3. `proof_check <library.json> <library>`, a C program with no header of the service. It finds each operation,
-   parameter, struct and member by its name in the text, calls all of them, and compares the answers. It is not told
-   which language it calls. It uses the standard's public functions alone, as a stranger's host does, and shares nothing
-   with `weivel-library`, so a fault of that tool cannot hide one here.
+3. `weivel-library call`, which calls every operation as `proof/words.calls` says and compares the answers: one file
+   for every language, run for a caller of today, for one built before the contract grew, and for a newer one.
+
+Then `proof_check <library.json> <library>` stands where a stranger's host does. It is a C program with no header of the
+service and is not told which language it calls. It opens the library, reads the text, binds the table and calls it with
+the standard's public functions alone, so it shows they are enough. It shares nothing with `weivel-library`, so a fault
+of that tool in opening or reading cannot hide one here. It also holds two answers at once, which a file of calls cannot.
 
 What each can find is proven by planting a fault in a copy of the folder's sources:
 
@@ -36,9 +39,7 @@ What each can find is proven by planting a fault in a copy of the folder's sourc
 | two arguments of one kind in each other's place in the text | the calls alone |
 | the text of an earlier build, one operation short | the check, and `proof_check` refuses it too |
 
-`proof_check` also answers for callers of three ages: one that knows the first shape of an answer alone, one of today,
-and one whose struct is larger than the library's. Bytes behind the caller's struct must stay as they were. None of the
-three finds a release that frees nothing, which takes a tool that watches memory.
+None of them finds a release that leaves its memory unfreed, which takes a tool that watches memory.
 
 ## Building them
 

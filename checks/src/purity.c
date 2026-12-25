@@ -5,7 +5,7 @@
 #include "languages.h"
 #include "tree.h"
 
-static const char *const COMMON_EXTENSIONS[] = {".md", ".txt", ".contracts"};
+static const char *const COMMON_EXTENSIONS[] = {".md", ".txt", ".contracts", ".calls"};
 static const char *const COMMON_NAMES[] = {".gitignore", ".gitattributes", "LICENSE", "MODULES", "repo.json"};
 /** The docs standard's version file, which a repository docs tree holds at exactly this path. */
 static const char *const COMMON_PATHS[] = {"docs/VERSION"};

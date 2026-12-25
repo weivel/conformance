@@ -228,13 +228,15 @@ unsafe extern "C" fn tell(_: *mut c_void, text: *const c_char, listener: *const 
             let Some(Listener { context, hear: Some(hear), finish, .. }) = read_sized(listener) else {
                 return malformed();
             };
-            fill(told, 0)?;
+            let mut words = 0;
             for word in words_of(text) {
-                let word = owned(word);
-                heard(hear(context, word.as_ptr(), *told))?;
-                *told += 1;
+                heard(hear(context, owned(word).as_ptr(), words))?;
+                words += 1;
             }
-            finish.map_or(Ok(()), |finish| heard(finish(context, *told)))
+            if let Some(finish) = finish {
+                heard(finish(context, words))?;
+            }
+            fill(told, words)
         })
     }
 }

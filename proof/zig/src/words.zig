@@ -162,18 +162,22 @@ fn tell(_: ?*anyopaque, text: ?Text, listener: ?*const words_listener, told: ?*u
     const given = text orelse return .malformed;
     const own = sized.read(words_listener, "hear", listener orelse return .malformed) orelse return .malformed;
     const hear = own.hear orelse return .malformed;
-    const heard = told orelse return .malformed;
-    heard.* = 0;
+    const into = told orelse return .malformed;
+    var heard: u64 = 0;
     var left = wordsOf(given);
     while (left.next()) |found| {
         const word = allocator.dupeSentinel(u8, found, 0) catch return .out_of_memory;
         defer allocator.free(word);
-        const status = hear(own.context, word.ptr, heard.*);
+        const status = hear(own.context, word.ptr, heard);
         if (status != .ok) return status;
-        heard.* += 1;
+        heard += 1;
     }
-    const finish = own.finish orelse return .ok;
-    return finish(own.context, heard.*);
+    if (own.finish) |finish| {
+        const status = finish(own.context, heard);
+        if (status != .ok) return status;
+    }
+    into.* = heard;
+    return .ok;
 }
 
 /// Frees what the answer holds and leaves it empty, its `size` kept; nothing for null or an empty one.
