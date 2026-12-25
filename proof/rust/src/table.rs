@@ -1,6 +1,9 @@
 //! The structs of the words service, laid out as `words.contracts` says.
 
 use std::ffi::{c_char, c_void};
+use std::mem::offset_of;
+
+use crate::sized::Sized32;
 
 pub type Status = u32;
 
@@ -12,6 +15,7 @@ pub struct Count {
     pub lengths: *const u32,
     pub length_count: usize,
     pub storage: *mut c_void,
+    pub shortest: *const c_char,
 }
 
 #[repr(C)]
@@ -36,7 +40,23 @@ pub struct Refusal {
 pub struct Listener {
     pub size: u32,
     pub context: *mut c_void,
-    pub hear: unsafe extern "C" fn(*mut c_void, *const c_char, u64) -> Status,
+    pub hear: Option<unsafe extern "C" fn(*mut c_void, *const c_char, u64) -> Status>,
+    pub finish: Option<unsafe extern "C" fn(*mut c_void, u64) -> Status>,
+}
+
+/// Each ends its first shape with the member named here, as `words.contracts` counts it.
+macro_rules! sized {
+    ($($type:ident ends with $last:ident: $kind:ty;)*) => {
+        $(unsafe impl Sized32 for $type {
+            const FIRST_SHAPE: usize = offset_of!($type, $last) + size_of::<$kind>();
+        })*
+    };
+}
+
+sized! {
+    Count ends with storage: *mut c_void;
+    Refusal ends with storage: *mut c_void;
+    Listener ends with hear: *const c_void;
 }
 
 type Compare = unsafe extern "C" fn(*mut c_void, *const c_char, *const c_char, *mut u32) -> Status;

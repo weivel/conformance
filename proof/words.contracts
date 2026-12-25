@@ -63,6 +63,7 @@ struct words_table words_count sized 6
   member lengths array u32 - length_count -
   member length_count size none - - -
   member storage storage none - - -
+  member shortest text none - - -
 struct words_table words_weight unsized 0
   member narrow u32 none - - -
   member wide u64 none - - -
@@ -86,7 +87,10 @@ operation words_listener hear status
   parameter context context input none - - -
   parameter word text input none - - -
   parameter at u64 input none - - -
+operation words_listener finish status
+  parameter context context input none - - -
+  parameter told u64 input none - - -
 struct words_listener words_listener sized 2
   member size u32 none - - -
   member context context none - - -
-end 91
+end 95

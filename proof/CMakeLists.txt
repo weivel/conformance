@@ -3,7 +3,7 @@
 set(PROOF_LANGUAGES "c" CACHE STRING "The folders of proof/ whose library is built and judged, `;` between them")
 
 add_executable(proof_check check.c)
-target_link_libraries(proof_check PRIVATE weivel_library)
+target_link_libraries(proof_check PRIVATE weivel_standard ${CMAKE_DL_LIBS})
 conformance_strict_warnings(proof_check)
 
 add_test(NAME proof_header_says_the_text
@@ -13,7 +13,7 @@ add_test(NAME proof_header_says_the_text
 
 foreach(language IN LISTS PROOF_LANGUAGES)
     file(GLOB_RECURSE sources CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/${language}/*)
-    foreach(plant none members functions)
+    foreach(plant none members functions arguments age)
         set(name ${language}_${plant})
         set(folder ${CMAKE_CURRENT_BINARY_DIR}/${name})
         add_custom_command(OUTPUT ${folder}/finished/library.json

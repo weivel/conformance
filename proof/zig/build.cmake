@@ -10,6 +10,10 @@ set(Darwin-aarch64 75f1bc7a1e9852f17ec9a0c1895f767c4ec56d46bc8a834920eece1d0359d
 
 cmake_host_system_information(RESULT system QUERY OS_NAME)
 cmake_host_system_information(RESULT processor QUERY OS_PLATFORM)
+# A 32-bit CMake on Windows is told of a 32-bit machine, and the real one by this variable.
+if(DEFINED ENV{PROCESSOR_ARCHITEW6432})
+    set(processor $ENV{PROCESSOR_ARCHITEW6432})
+endif()
 string(REPLACE "macOS" "Darwin" system "${system}")
 string(REGEX REPLACE "^(AMD64|x64)$" "x86_64" processor "${processor}")
 string(REGEX REPLACE "^(ARM64|arm64)$" "aarch64" processor "${processor}")

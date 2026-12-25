@@ -11,6 +11,7 @@ pub const words_count = extern struct {
     lengths: ?[*]const u32,
     length_count: usize,
     storage: ?*anyopaque,
+    shortest: ?Text,
 };
 
 pub const words_weight = extern struct {
@@ -32,16 +33,17 @@ pub const words_refusal = extern struct {
 pub const words_listener = extern struct {
     size: u32,
     context: ?*anyopaque,
-    hear: *const fn (?*anyopaque, Text, u64) callconv(.c) Status,
+    hear: ?*const fn (?*anyopaque, Text, u64) callconv(.c) Status,
+    finish: ?*const fn (?*anyopaque, u64) callconv(.c) Status,
 };
 
-const Compare = fn (?*anyopaque, Text, Text, *u32) callconv(.c) Status;
+const Compare = fn (?*anyopaque, ?Text, ?Text, ?*u32) callconv(.c) Status;
 
 pub const words_table = extern struct {
     size: u32,
     context: ?*anyopaque,
-    count: *const fn (?*anyopaque, Text, *words_count, ?*words_refusal) callconv(.c) Status,
-    add: *const fn (?*anyopaque, ?[*]const words_weight, usize, *words_weight) callconv(.c) Status,
+    count: *const fn (?*anyopaque, ?Text, ?*words_count, ?*words_refusal) callconv(.c) Status,
+    add: *const fn (?*anyopaque, ?[*]const words_weight, usize, ?*words_weight) callconv(.c) Status,
     raise: *const fn (
         ?*anyopaque,
         u32,
@@ -49,17 +51,17 @@ pub const words_table = extern struct {
         i64,
         f64,
         usize,
-        *u32,
-        *u64,
-        *i64,
-        *f64,
-        *usize,
+        ?*u32,
+        ?*u64,
+        ?*i64,
+        ?*f64,
+        ?*usize,
     ) callconv(.c) Status,
-    name_order: *const fn (?*anyopaque, u32, *?Text) callconv(.c) Status,
+    name_order: *const fn (?*anyopaque, u32, ?*?Text) callconv(.c) Status,
     begins: *const Compare,
     ends: *const Compare,
-    letter: *const fn (?*anyopaque, Text, u64, *u32, ?*words_refusal) callconv(.c) Status,
-    tell: *const fn (?*anyopaque, Text, *const words_listener, *u64) callconv(.c) Status,
-    release_count: *const fn (?*anyopaque, *words_count) callconv(.c) void,
-    release_refusal: *const fn (?*anyopaque, *words_refusal) callconv(.c) void,
+    letter: *const fn (?*anyopaque, ?Text, u64, ?*u32, ?*words_refusal) callconv(.c) Status,
+    tell: *const fn (?*anyopaque, ?Text, ?*const words_listener, ?*u64) callconv(.c) Status,
+    release_count: *const fn (?*anyopaque, ?*words_count) callconv(.c) void,
+    release_refusal: *const fn (?*anyopaque, ?*words_refusal) callconv(.c) void,
 };

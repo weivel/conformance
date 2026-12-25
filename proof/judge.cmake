@@ -1,14 +1,23 @@
-# -DPLANT=<none|members|functions> -DFOLDER=<what build.cmake left> -DTEXT=<words.contracts> -DLIBRARY=<weivel-library>
-# -DCHECK=<proof_check>
+# -DPLANT=<none|members|functions|arguments|age> -DFOLDER=<what build.cmake left> -DTEXT=<words.contracts>
+# -DLIBRARY=<weivel-library> -DCHECK=<proof_check>
 #
 # Judges a finished library by the three things an author has, in their order: `weivel-library check`, the layout test
 # and a program calling every operation. A library without a fault passes all; two members in each other's place are
-# found by the layout test and not before; two functions of one shape in each other's place by the calls alone.
+# found by the layout test and not before; two functions of one shape in each other's place, or two arguments of one
+# kind in the text, by the calls alone. A text of an earlier build than the table is found by the check, and refused by
+# the program as well, which stands where a host does and would crash. What finds a fault must say so: a program that
+# crashed has found nothing.
 
 cmake_minimum_required(VERSION 3.15)
 
 set(first_to_find_members layout)
 set(first_to_find_functions calls)
+set(first_to_find_arguments calls)
+set(first_to_find_age check)
+set(finding_of_members "member words_refusal detail")
+set(finding_of_functions "CHECK failed: compares")
+set(finding_of_arguments "CHECK failed: compares")
+set(finding_of_age "size")
 
 function(judge step code words)
     if(PLANT STREQUAL "none" OR NOT step STREQUAL first_to_find_${PLANT})
@@ -19,6 +28,10 @@ function(judge step code words)
     endif()
     if(code STREQUAL "0")
         message(FATAL_ERROR "${step} did not find the fault of the ${PLANT}")
+    endif()
+    string(FIND "${words}" "${finding_of_${PLANT}}" said)
+    if(NOT code MATCHES "^(1|TRUE)$" OR said EQUAL -1)
+        message(FATAL_ERROR "${step} ended with ${code} and named no fault of the ${PLANT}: ${words}")
     endif()
     message(STATUS "${step} found the fault of the ${PLANT}: ${words}")
     set(is_found 1 PARENT_SCOPE)
@@ -57,15 +70,27 @@ function(compare_layouts code_out words_out)
     set(${words_out} "${differences}" PARENT_SCOPE)
 endfunction()
 
+function(call_everything code_out words_out)
+    file(GLOB library ${FOLDER}/*words.*)
+    execute_process(COMMAND ${CHECK} ${FOLDER}/library.json ${library} RESULT_VARIABLE code OUTPUT_VARIABLE printed
+        ERROR_VARIABLE printed)
+    set(${code_out} "${code}" PARENT_SCOPE)
+    set(${words_out} "${printed}" PARENT_SCOPE)
+endfunction()
+
 set(is_found 0)
 execute_process(COMMAND ${LIBRARY} check ${FOLDER}/library.json RESULT_VARIABLE code OUTPUT_VARIABLE printed
     ERROR_VARIABLE printed)
-judge(check "${code}" "${code} ${printed}")
+judge(check "${code}" "${printed}")
 if(NOT is_found)
     compare_layouts(code printed)
     judge(layout "${code}" "${printed}")
 endif()
 if(NOT is_found)
-    execute_process(COMMAND ${CHECK} ${FOLDER} RESULT_VARIABLE code OUTPUT_VARIABLE printed ERROR_VARIABLE printed)
+    call_everything(code printed)
+    judge(calls "${code}" "${printed}")
+elseif(PLANT STREQUAL "age")
+    call_everything(code printed)
+    set(first_to_find_age calls)
     judge(calls "${code}" "${printed}")
 endif()

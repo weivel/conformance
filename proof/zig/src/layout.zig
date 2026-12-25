@@ -5,6 +5,7 @@ const table = @import("table.zig");
 
 fn isFunction(comptime T: type) bool {
     return switch (@typeInfo(T)) {
+        .optional => |optional| isFunction(optional.child),
         .pointer => |pointer| @typeInfo(pointer.child) == .@"fn",
         else => false,
     };

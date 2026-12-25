@@ -17,6 +17,7 @@ static void print_answers(void) {
     PRINT_MEMBER(words_count, lengths);
     PRINT_MEMBER(words_count, length_count);
     PRINT_MEMBER(words_count, storage);
+    PRINT_MEMBER(words_count, shortest);
     PRINT_STRUCT(words_weight);
     PRINT_MEMBER(words_weight, narrow);
     PRINT_MEMBER(words_weight, wide);
@@ -49,6 +50,7 @@ static void print_tables(void) {
     PRINT_MEMBER(words_listener, size);
     PRINT_MEMBER(words_listener, context);
     PRINT_OPERATION(words_listener, hear);
+    PRINT_OPERATION(words_listener, finish);
 }
 
 int main(void) {

@@ -14,7 +14,10 @@
 
 typedef enum words_order { WORDS_ASCENDING = 1, WORDS_DESCENDING = 2 } words_order;
 
-/** What `count` answers. First shape ends at `storage`. */
+/**
+ * What `count` answers. First shape ends at `storage`;
+ * `shortest` came later, and an older caller has no place for it.
+ */
 typedef struct words_count {
     uint32_t size;
     uint64_t words;
@@ -23,6 +26,7 @@ typedef struct words_count {
     const uint32_t *lengths;
     size_t length_count;
     void *storage;
+    const char *shortest;
 } words_count;
 
 /** One number of each width, and a name. */
@@ -43,11 +47,16 @@ typedef struct words_refusal {
     void *storage;
 } words_refusal;
 
-/** What a caller hears each word with. First shape ends at `hear`. */
+/**
+ * What a caller hears each word with. First shape ends at `hear`;
+ * `finish` came later, so a listener may not have it.
+ */
 typedef struct words_listener {
     uint32_t size;
     void *context;
     weivel_status (*hear)(void *context, const char *word, uint64_t at);
+    /** Called once after the last word, when every one was heard. */
+    weivel_status (*finish)(void *context, uint64_t told);
 } words_listener;
 
 /** First shape ends at `release_refusal`. @revision 1 */

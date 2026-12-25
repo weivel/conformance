@@ -2,6 +2,7 @@
 
 #![allow(dead_code)]
 
+mod sized;
 mod table;
 
 use std::mem::{offset_of, size_of};
@@ -27,10 +28,10 @@ macro_rules! print_struct {
 
 fn main() {
     print_struct!(Count, "words_count",
-        members: [size words longest lengths length_count storage], operations: []);
+        members: [size words longest lengths length_count storage shortest], operations: []);
     print_struct!(Weight, "words_weight", members: [narrow wide negative real place name], operations: []);
     print_struct!(Refusal, "words_refusal", members: [size detail fix storage], operations: []);
     print_struct!(Table, "words_table", members: [size context],
         operations: [count add raise name_order begins ends letter tell release_count release_refusal]);
-    print_struct!(Listener, "words_listener", members: [size context], operations: [hear]);
+    print_struct!(Listener, "words_listener", members: [size context], operations: [hear finish]);
 }
