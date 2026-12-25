@@ -29,7 +29,6 @@
 
 #define CONTRACT "example.words"
 #define MOST_PARAMETERS 16
-#define NO_OPERATION ((size_t)-1)
 #define ROOM_BYTES 256
 
 typedef void (*any_function)(void);
@@ -64,7 +63,7 @@ typedef union room {
 } room;
 
 /** What is wrong with the library or this program's own idea of the contract, after which nothing can be called. */
-static void give_up(const char *what, const char *name) {
+static _Noreturn void give_up(const char *what, const char *name) {
     fprintf(stderr, "refused: %s `%s`\n", what, name);
     exit(1);
 }
@@ -79,7 +78,6 @@ static type_t *type_of(description_t *description, const char *name) {
         }
     }
     give_up("the contract holds no struct", name);
-    return NULL;
 }
 
 /** Where a member lies in the struct at `base`. */
@@ -92,7 +90,6 @@ static void *member(description_t *description, const char *type, void *base, co
         }
     }
     give_up("the contract holds no such member of that kind", name);
-    return NULL;
 }
 
 #define KIND_u32 WEIVEL_STANDARD_DESCRIBED_U32
@@ -125,7 +122,6 @@ static size_t operation_of(description_t *description, const char *name) {
         }
     }
     give_up("the contract holds no operation", name);
-    return NO_OPERATION;
 }
 
 /** The place of a parameter among those after the context. */
@@ -137,7 +133,6 @@ static size_t place_of(const weivel_standard_described_operation *operation, con
         }
     }
     give_up("an operation holds no parameter", name);
-    return 0;
 }
 
 /**
