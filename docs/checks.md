@@ -25,7 +25,9 @@ weivel-core-gate --sources <rules-file> <core-root>
   `test-root`, `header-root`, `crate-root` or `layer-exempt`, and a line beginning with `#` is a comment, which says why a
   line beside it is there; it allows its own files and prose, and a generated `.js` under a Java
   repository is an offender.
-  Prose, in every role, is a `.md` or `.txt` file anywhere; every role also allows `.gitignore`, `.gitattributes`,
+  In the role `kit` every file below `proof/` is allowed, whatever its language, since the libraries there prove that a
+  library may be written in any ([proof.md](proof.md)); a file of another language beside that folder is an offender.
+  Prose, in every role, is a `.md` or `.txt` file anywhere, and so is a text of contracts, `.contracts`; every role also allows `.gitignore`, `.gitattributes`,
   `LICENSE`, `MODULES` and `repo.json` at the root, and `docs/VERSION`, the version file of the docs standard the
   repository's `docs/` follows, at that path only.
   A `pattern` holds one `*`, standing for any characters. A pattern that begins with it names files by their ending,

@@ -5,12 +5,15 @@
 #include "languages.h"
 #include "tree.h"
 
-static const char *const COMMON_EXTENSIONS[] = {".md", ".txt"};
+static const char *const COMMON_EXTENSIONS[] = {".md", ".txt", ".contracts"};
 static const char *const COMMON_NAMES[] = {".gitignore", ".gitattributes", "LICENSE", "MODULES", "repo.json"};
 /** The docs standard's version file, which a repository docs tree holds at exactly this path. */
 static const char *const COMMON_PATHS[] = {"docs/VERSION"};
 static const char *const NATIVE_LANGUAGE = "c";
 static const char *const NATIVE_DATA_EXTENSION = ".json";
+/** Where the kit proves that a library may be written in any language, so there a file of any may stand. */
+static const char *const ANY_LANGUAGE_ROLE = "kit";
+static const char *const ANY_LANGUAGE_FOLDER = "proof/";
 static const char *const NATIVE_ROLES[] = {"c", "core", "kit", "standard"};
 
 #define COUNT_OF(array) (sizeof(array) / sizeof((array)[0]))
@@ -111,6 +114,11 @@ static int is_common(const char *path) {
     return 0;
 }
 
+static int is_in_any_language(const char *path, const char *role) {
+    return strcmp(role, ANY_LANGUAGE_ROLE) == 0 &&
+           strncmp(path, ANY_LANGUAGE_FOLDER, strlen(ANY_LANGUAGE_FOLDER)) == 0;
+}
+
 static int is_native_role(const char *role) {
     size_t at;
     for (at = 0; at < COUNT_OF(NATIVE_ROLES); at++) {
@@ -143,7 +151,7 @@ static int report_offenders(const text_list *files, int native, const language_r
     int offenders = 0;
     for (at = 0; at < files->count; at++) {
         const char *path = files->items[at];
-        int allowed = is_common(path) ||
+        int allowed = is_common(path) || is_in_any_language(path, role) ||
                       (native ? is_native(path, rules, other_languages) : is_language_file(rules, path));
         if (!allowed) {
             fprintf(stderr, "%s: not allowed in a repository with role '%s'\n", path, role);
