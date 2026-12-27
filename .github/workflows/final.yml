@@ -1,0 +1,53 @@
+name: Final
+on:
+  push:
+    branches: [ci/outcome-unknown-final-2]
+permissions:
+  contents: read
+jobs:
+  test:
+    name: ${{ matrix.what }} ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            what: test
+            run: >-
+              cmake -S . -B build  && cmake --build build --config Debug --parallel 3 && ctest --test-dir build --output-on-failure -C Debug 
+          - os: windows-latest
+            what: test
+            run: >-
+              cmake -S . -B build  && cmake --build build --config Debug --parallel 3 && ctest --test-dir build --output-on-failure -C Debug 
+          - os: macos-latest
+            what: test
+            run: >-
+              cmake -S . -B build  && cmake --build build --config Debug --parallel 3 && ctest --test-dir build --output-on-failure -C Debug 
+          - os: ubuntu-latest
+            what: sanitizers
+            run: >-
+              cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug "-DCMAKE_C_FLAGS=-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer" "-DCMAKE_EXE_LINKER_FLAGS=-fsanitize=address,undefined" "-DCMAKE_SHARED_LINKER_FLAGS=-fsanitize=address,undefined" && cmake --build build --config Debug --parallel 3 && ctest --test-dir build --output-on-failure -C Debug -E "^core_(gate_|reads_nothing_of_the_world$)"
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Place the siblings at their pins
+        run: |
+          set -eu
+          node -e 'for (const d of JSON.parse(require("node:fs").readFileSync("repo.json", "utf8")).dependencies) if (d.path && d.commit) console.log(d.path, d.commit)' | tr -d '\r' > ../pins.txt
+          while read -r path commit; do
+            name=${path#siblings/}
+            owner=weivel
+            [ "$name" = libffi ] && owner=libffi
+            git clone -q "https://github.com/$owner/$name" "$path"
+            git -C "$path" checkout -q "$commit"
+            echo "$path $commit"
+          done < ../pins.txt
+      - name: Build and test
+        run: ${{ matrix.run }}
