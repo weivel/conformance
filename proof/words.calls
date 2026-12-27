@@ -1,4 +1,4 @@
-weivel-calls 1
+weivel-calls 2
 # Every operation of example.words and what it answers, for whatever language the library was written in.
 
 example.words count {"text": "  to call every   one "} ok {"answer": {"words": 4, "longest": "every", "lengths": [2, 4, 5, 3], "shortest": "to"}}
@@ -29,5 +29,6 @@ example.words letter {"text": "abc", "at": 3} refused {"refusal": {"detail": "th
 
 example.words tell {"text": "to be  heard", "listener": [{"hear": {"word": "to", "at": 0}}, {"hear": {"word": "be", "at": 1}}, {"hear": {"word": "heard", "at": 2}}, {"finish": {"told": 3}}]} ok {"told": 3}
 example.words tell {"text": "to be  heard", "listener": [{"hear": {"word": "to", "at": 0}}, {"hear": {"word": "be", "at": 1}, "answers": "none"}]} none
+example.words tell {"text": "to be", "listener": [{"hear": {"word": "to", "at": 0}, "answers": "outcome-unknown"}]} outcome-unknown
 example.words tell {"text": "", "listener": [{"finish": {}}]} ok {"told": 0}
 example.words tell {"text": "to be", "listener": null} malformed

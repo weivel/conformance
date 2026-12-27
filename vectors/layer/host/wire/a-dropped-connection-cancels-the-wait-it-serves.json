@@ -66,7 +66,7 @@
         "relay": "consumes",
         "activate": [
           {
-            "waitForTheEnd": 11
+            "wait": 11
           }
         ]
       }
@@ -78,7 +78,7 @@
       "equals": [
         "start",
         "open beta scoped",
-        "log beta info \"waited 11 refused detail\"",
+        "log beta info \"waited 11 outcome-unknown\"",
         "started 1",
         "outcome beta activated no-detail",
         "tick 1 first",

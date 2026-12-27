@@ -1,0 +1,83 @@
+{
+  "id": "description/binding/an-unknown-outcome-is-told-apart-from-a-refusal",
+  "op": "description",
+  "covers": "invariant-4",
+  "given": {
+    "declaration": {
+      "importName": "described",
+      "version": "1.0.0",
+      "describedBy": "described_contracts",
+      "services": [
+        {
+          "id": "described-mirror",
+          "revision": 1,
+          "kind": "definition"
+        },
+        {
+          "id": "described-walker",
+          "revision": 1,
+          "kind": "definition"
+        }
+      ],
+      "contracts": [
+        {
+          "capability": "described.mirroring",
+          "revision": 1
+        }
+      ]
+    },
+    "holders": [
+      "agenda"
+    ],
+    "steps": [
+      {
+        "load": true
+      },
+      {
+        "holder": "agenda",
+        "get": "described-mirror"
+      },
+      {
+        "holder": "agenda",
+        "get": "described-walker"
+      },
+      {
+        "holder": "agenda",
+        "call": "described-mirror",
+        "operation": "find",
+        "with": {
+          "key": "lost"
+        }
+      },
+      {
+        "holder": "agenda",
+        "call": "described-mirror",
+        "operation": "find",
+        "with": {
+          "key": "refuse"
+        }
+      }
+    ]
+  },
+  "then": {
+    "loaded": true,
+    "got": {
+      "equals": [
+        true,
+        true
+      ]
+    },
+    "calls": {
+      "equals": [
+        {
+          "status": "outcome_unknown"
+        },
+        {
+          "status": "refused",
+          "detail": "described refused on purpose",
+          "fix": "pass anything but \"refuse\""
+        }
+      ]
+    }
+  }
+}

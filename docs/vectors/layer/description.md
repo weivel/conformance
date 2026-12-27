@@ -18,7 +18,7 @@ standard to its own build may add `test/described` of the standard to it, which 
 
 - `described-mirror`, the `described_mirror` definition: `reflect` answers a deep copy of a `described_sample`, a struct
   holding a member of every kind; `tree` answers a value tree built from a sample; `find` answers a text the library
-  keeps for `alpha` and `omega`, NONE for any other key and a refusal for `refuse`; `measure`, `negate`, `halve`,
+  keeps for `alpha` and `omega`, a refusal for `refuse`, OUTCOME_UNKNOWN for `lost` and NONE for any other key; `measure`, `negate`, `halve`,
   `invert`, `swap_shade`, `grow` and `weigh` each take one input of one kind and answer one; `outline` answers a deep
   copy of a `described_node`, a struct pointing at its own kind through `next` and holding an array of its own kind
   in `content`, each copy's `depth` set to how many pointers lie between it and the root, and refuses a root labelled
@@ -158,7 +158,9 @@ load the standard refused it reads `refusedAt`, the `path` of the standard's ref
 
 - `{ "status": "ok", "answer": value }`, the answer parameter's value, `answer` left out for an answer of kind NONE;
 - `{ "status": "refused", "detail": text, "fix": text }`, the refusal's two texts;
-- `{ "status": "none" }` and `{ "status": "malformed" }`, for an operation that answered NONE or MALFORMED;
+- `{ "status": "none" }`, `{ "status": "malformed" }` and `{ "status": "outcome_unknown" }`, for an operation that
+  answered NONE, MALFORMED or OUTCOME_UNKNOWN. An unknown outcome is no refusal: the call may have been carried out,
+  so a caller can tell the two apart;
 - `{ "callersMistake": true }`, for a call the layer refused as the caller's mistake before calling anything, in the
   language's own way of refusing one.
 
@@ -373,6 +375,13 @@ An operation that answers NONE reaches its caller as none, neither an answer nor
 
 The suite builds the vector's `given` through its layer, calls `find` with `beta` and with an empty key, and
 witnesses `calls` exactly: none, twice.
+
+## `description/binding/an-unknown-outcome-is-told-apart-from-a-refusal`
+
+`find` answers OUTCOME_UNKNOWN for `lost`, as a call into another program does whose connection broke before its answer
+came, and the plugin reads `outcome_unknown` in its language's own way of handing it over. The next call is refused and
+arrives with its two texts. A layer that folded the first into the second would tell a plugin that nothing happened,
+and the plugin would do the work a second time.
 
 ## `description/binding/a-missing-required-input-answers-malformed`
 

@@ -315,10 +315,9 @@ ran as a child, or ask the program it runs in process through that interface.
     releasing the answer or the refusal; `{ count: { from: <n>, to: <n>, read?: <n> } }` calls `count`, then `next`
     `read` times, or until the run ends when `read` is absent, writing `counted` followed by ` <value>` for each count
     read and ` end` once `next` answered the end, and releases the run only once it read the end;
-    `{ wait: <ticket> }` calls `wait`, writing `waited <ticket> ok`, `waited <ticket> refused: <detail>`, or
-    `waited <ticket> refused` with no detail; `{ waitForTheEnd: <ticket> }` calls `wait` and writes
-    `waited <ticket> refused detail` or `waited <ticket> refused no-detail`, since the detail of a call whose
-    connection ended is each language's own; `{ waitAndCancel: <ticket> }` calls `wait` as `wait` does while another
+    `{ wait: <ticket> }` calls `wait`, writing `waited <ticket> ok`, `waited <ticket> refused: <detail>`,
+    `waited <ticket> refused` with no detail, or `waited <ticket> outcome-unknown` when nobody can say whether the call
+    was carried out; `{ waitAndCancel: <ticket> }` calls `wait` as `wait` does while another
     thread calls `cancel` on the same ticket every 10 milliseconds until one answers `cancelled` 1, for at most 10
     seconds, then writes `cancel reached <ticket>`, or `cancel never reached <ticket>`; and `{ awaitWithdrawn: true }`
     writes `relay withdrawn` once the plugin reaches no implementation of `stub-host.relay`, looking every 10
@@ -669,11 +668,13 @@ both hold the same secret but in the last vector.
 - `host/wire/a-cancel-reaches-a-blocking-call-in-flight`: `beta` waits on ticket 7 while it cancels the ticket from
   another thread, and the cancel reaches the wait in flight, which answers it was cancelled;
 - `host/wire/the-provider-closing-fails-a-pending-call-and-withdraws-the-mirror`: `beta` waits on ticket 9, the exporter
-  is stopped once `alpha` writes `waiting 9`, and the wait fails with a detail, after which `beta` reaches no relay;
+  is stopped once `alpha` writes `waiting 9`, and the outcome of the wait is unknown to `beta`, since the call left and
+  no answer came, after which `beta` reaches no relay;
   the exporter's run ends the connection before it deactivates `alpha`, so the wait it serves is cancelled first;
 - `host/wire/a-dropped-connection-cancels-the-wait-it-serves`: `beta` waits on ticket 11 and the exporter is stopped
   once `alpha` writes `waiting 11`; the connection's end runs `cancel` on the wait `alpha` serves, which writes
-  `cancelled 11` and answers at once, before the exporter deactivates `alpha` and stops;
+  `cancelled 11` and answers at once, before the exporter deactivates `alpha` and stops, while `beta`, whom that
+  answer cannot reach any more, is told the outcome is unknown;
 - `host/wire/a-dropped-connection-releases-its-handles`: `beta` reads one count of a run and keeps the run, and `alpha`
   hears it released once the program `beta` ran in ended;
 - `host/wire/a-wrong-secret-imports-nothing`: the import's secret is not the export's, so the program witnessed imports
