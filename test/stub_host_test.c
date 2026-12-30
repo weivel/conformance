@@ -565,6 +565,23 @@ static void joined_records_each_state_and_a_mistake(void) {
     check_record(RECORD, 8, "joined records the state each join reached");
 }
 
+static void joined_takes_only_a_refusal_it_can_fill(void) {
+    static const char *const RECORD[] = {"start", "joined 7 connecting why 0 was-listed 0 no-detail"};
+    weivel_standard_host_joined change = WEIVEL_INIT(weivel_standard_host_joined);
+    weivel_standard_service_refusal refusal = WEIVEL_INIT(weivel_standard_service_refusal);
+    change.id = 7;
+    change.state = WEIVEL_STANDARD_HOST_JOIN_CONNECTING;
+    start_serve_run();
+    refusal.size = 1;
+    CHECK(host()->joined(host()->context, &change, &refusal) == WEIVEL_STATUS_MALFORMED);
+    refusal.size = sizeof refusal;
+    refusal.storage = &refusal;
+    CHECK(host()->joined(host()->context, &change, &refusal) == WEIVEL_STATUS_MALFORMED);
+    refusal.storage = NULL;
+    CHECK(host()->joined(host()->context, &change, &refusal) == WEIVEL_STATUS_OK);
+    check_record(RECORD, 2, "joined refuses a refusal it cannot fill, and records nothing of the call");
+}
+
 static void stop_answers_the_exit_code(void) {
     uint32_t exit_code = 0;
     static const char *const RECORD[] = {"start", "stop"};
@@ -878,6 +895,7 @@ int main(void) {
     a_malformed_tick_answers_a_has_next_beyond_one();
     finished_records_a_result_none_a_failure_and_a_mistake();
     joined_records_each_state_and_a_mistake();
+    joined_takes_only_a_refusal_it_can_fill();
     stop_answers_the_exit_code();
     scope_answers_a_scoped_plugin_its_own_definitions();
     scope_offers_an_unscoped_plugin_nothing_and_refuses_as_told();
