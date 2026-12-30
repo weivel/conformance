@@ -1,6 +1,11 @@
 cmake_minimum_required(VERSION 3.15)
 project(weivel_conformance C)
 
+# What users build is a release, and an optimizing compiler finds what a debug build hides.
+if(NOT CMAKE_BUILD_TYPE AND CMAKE_SOURCE_DIR STREQUAL PROJECT_SOURCE_DIR)
+    set(CMAKE_BUILD_TYPE Release)
+endif()
+
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_C_EXTENSIONS OFF)
@@ -66,7 +71,7 @@ target_compile_definitions(stub_host_test PRIVATE
 foreach(declaration library library-serves-no-scope library-serves-the-scope library-declares-log library-declares-events library-declares-a-host-only-service
         library-declares-a-contract library-publishes-the-relay library-publishes-two-relays)
     add_test(NAME stub_host_is_what_${declaration}_says
-        COMMAND weivel-library check ${PROJECT_SOURCE_DIR}/test/stub-host/${declaration}.json $<TARGET_FILE:stub-host>)
+        COMMAND weivel-library check ${PROJECT_BINARY_DIR}/stub-host/declarations/${declaration}.json $<TARGET_FILE:stub-host>)
 endforeach()
 # A program withholds that id whatever is served under it, so a log is, which is no copy of the standard's events.
 set_tests_properties(stub_host_is_what_library-declares-events_says PROPERTIES

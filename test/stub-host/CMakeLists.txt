@@ -38,6 +38,22 @@ endif()
 set(standard_headers ${weivel_standard_SOURCE_DIR}/include/weivel)
 set(standard_text ${weivel_standard_SOURCE_DIR}/contracts/recorded.contracts)
 
+# The text of `weivel.host` takes its revision from the standard's header, and so do the declarations naming it. All of
+# them stand in declarations/ of this project's build directory, where a suite reads them.
+file(STRINGS ${standard_headers}/host.h WEIVEL_HOST_REVISION REGEX "@revision [0-9]+")
+string(REGEX REPLACE ".*@revision ([0-9]+).*" "\\1" WEIVEL_HOST_REVISION "${WEIVEL_HOST_REVISION}")
+if(NOT WEIVEL_HOST_REVISION MATCHES "^[0-9]+$")
+    message(FATAL_ERROR "${standard_headers}/host.h states no @revision")
+endif()
+file(GLOB declarations CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/*.json)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${standard_headers}/host.h ${declarations})
+foreach(declaration ${declarations})
+    get_filename_component(name ${declaration} NAME)
+    file(READ ${declaration} stated)
+    string(REPLACE "\"@WEIVEL_HOST_REVISION@\"" "${WEIVEL_HOST_REVISION}" stated "${stated}")
+    file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/declarations/${name} "${stated}")
+endforeach()
+
 # Each declaration beside this file names a text of its own, since a declaration and its text say the same.
 set(serving_the_host DEFINITION weivel_standard_host ANSWERED_BY stub_host_definition
     HEADERS ${standard_headers}/services.h ${standard_headers}/scope.h ${standard_headers}/host.h

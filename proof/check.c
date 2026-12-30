@@ -54,12 +54,17 @@ typedef struct bound {
     weivel_standard_calls *calls;
 } bound;
 
-/** Room for any struct of the contract, laid out by its description alone. */
+/**
+ * Room for any struct of the contract, laid out by its description alone. It names every type MEMBER goes through, since
+ * a compiler may lose a write through a type the union does not hold.
+ */
 typedef union room {
     unsigned char bytes[ROOM_BYTES];
-    double real;
-    uint64_t wide;
-    void *pointer;
+    uint32_t u32;
+    uint64_t u64;
+    size_t size;
+    const char *text;
+    const uint32_t *array;
 } room;
 
 /** What is wrong with the library or this program's own idea of the contract, after which nothing can be called. */

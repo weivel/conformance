@@ -71,8 +71,9 @@ static void on_idle(void *context, uint64_t provider) {
     host_set(host, &host->idle, provider);
 }
 
-static void on_ended(void *context, uint64_t connection, uint32_t why, const char *detail) {
+static void on_ended(void *context, uint64_t connection, uint64_t export_id, uint32_t why, const char *detail) {
     driver_host *host = context;
+    (void)export_id;
     (void)why;
     (void)detail;
     host_set(host, &host->ended, connection);
