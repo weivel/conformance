@@ -140,6 +140,8 @@ members in order, a number in the shortest form that reads back as the same doub
 | `started <count>` | `started` was called with that many outcomes |
 | `outcome <plugin> <state> detail` or `... no-detail` | one per outcome, in the order handed in: `activated`, `refused`, `failed`, or `state-<n>`; `detail` when the outcome carried a non-empty detail, the detail itself as a JSON string in a run whose file says `recordsDetails` |
 | `tick <n> first`, `tick <n> on-time`, `tick <n> early` or `tick <n> unasked` | the `n`th tick: the first, one whose `now` reached the time the previous tick answered, one that came before it, or one after a tick answered none |
+| `joined <id> <state> why <n> was-listed <n>`, then ` detail` or ` no-detail` as an outcome's, then ` "<capability>"` for each | `joined` told a join's state: `connecting`, `listed`, `not-opened`, `ended`, or `state-<n>`; `why` and `was-listed` are the numbers handed in. The stub's `tick` hands out no join, so no vector's record holds it: it is there for the languages' own tests |
+| `joined malformed` | `joined` was handed capabilities holding NULL, or a list that is not NULL beside a count of 0 |
 | `finished result <value>`, `finished none`, `finished failure` or `finished malformed` | the action answered a value, answered nothing (kind NONE), threw, or `finished` was handed both or neither |
 | `stop` | `stop` was called |
 

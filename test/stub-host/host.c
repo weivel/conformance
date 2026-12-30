@@ -13,7 +13,10 @@
     ((size) >= offsetof(weivel_standard_host_plan, member) + sizeof(((weivel_standard_host_plan *)0)->member))
 #define DETAIL_CAPACITY 256
 
+#define JOINED_FIRST_SHAPE (offsetof(weivel_standard_host_joined, capability_count) + sizeof(size_t))
+
 static const char *const STATE_NAMES[] = {"activated", "refused", "failed"};
+static const char *const JOIN_STATE_NAMES[] = {"connecting", "listed", "not-opened", "ended"};
 
 static stub_run *current_run;
 
@@ -191,27 +194,36 @@ static weivel_status refuse_without_run(weivel_standard_service_refusal *refusal
     return stub_refuse(refusal, "start has not read a run", "call start first, and call this only once it answered OK");
 }
 
+/** Adds the name of `state`, the first of `names` being 1's, or `state-<n>` for one past them. */
+static void add_state(stub_line *line, uint32_t state, const char *const *names, size_t name_count) {
+    char unnamed[32];
+    if (state >= 1 && state <= name_count) {
+        stub_line_add(line, names[state - 1]);
+        return;
+    }
+    snprintf(unnamed, sizeof unnamed, "state-%lu", (unsigned long)state);
+    stub_line_add(line, unnamed);
+}
+
+static void add_detail(const stub_run *run, stub_line *line, const char *detail) {
+    if (detail == NULL || detail[0] == '\0') {
+        stub_line_add(line, " no-detail");
+    } else if (run->records_details) {
+        stub_line_add(line, " ");
+        stub_line_add_quoted(line, detail, strlen(detail));
+    } else {
+        stub_line_add(line, " detail");
+    }
+}
+
 static void record_outcome(const stub_run *run, const weivel_standard_host_outcome *outcome) {
     const stub_plugin *plugin = stub_run_plugin_by_manifest(run, outcome->manifest);
     stub_line line = {NULL, 0, 0};
-    char state[32];
-    if (outcome->state >= WEIVEL_STANDARD_HOST_ACTIVATED && outcome->state <= WEIVEL_STANDARD_HOST_FAILED) {
-        snprintf(state, sizeof state, "%s", STATE_NAMES[outcome->state - 1]);
-    } else {
-        snprintf(state, sizeof state, "state-%lu", (unsigned long)outcome->state);
-    }
     stub_line_add(&line, "outcome ");
     stub_line_add(&line, plugin == NULL ? "unknown" : plugin->name);
     stub_line_add(&line, " ");
-    stub_line_add(&line, state);
-    if (outcome->detail == NULL || outcome->detail[0] == '\0') {
-        stub_line_add(&line, " no-detail");
-    } else if (run->records_details) {
-        stub_line_add(&line, " ");
-        stub_line_add_quoted(&line, outcome->detail, strlen(outcome->detail));
-    } else {
-        stub_line_add(&line, " detail");
-    }
+    add_state(&line, outcome->state, STATE_NAMES, sizeof STATE_NAMES / sizeof *STATE_NAMES);
+    add_detail(run, &line, outcome->detail);
     record_and_free(run, &line);
 }
 
@@ -296,6 +308,50 @@ static weivel_status host_tick(void *context, int64_t now, weivel_standard_host_
         } else {
             answer_next(current_run, next);
         }
+    }
+    stub_unlock();
+    return status;
+}
+
+static int are_capabilities_well_made(const weivel_standard_host_joined *change) {
+    return change->capability_count == 0
+               ? change->capabilities == NULL
+               : are_arguments_well_made(change->capabilities, change->capability_count);
+}
+
+static void record_joined(const stub_run *run, const weivel_standard_host_joined *change) {
+    stub_line line = {NULL, 0, 0};
+    char numbers[64];
+    size_t at;
+    snprintf(numbers, sizeof numbers, "joined %llu ", (unsigned long long)change->id);
+    stub_line_add(&line, numbers);
+    add_state(&line, change->state, JOIN_STATE_NAMES, sizeof JOIN_STATE_NAMES / sizeof *JOIN_STATE_NAMES);
+    snprintf(numbers, sizeof numbers, " why %lu was-listed %lu", (unsigned long)change->why,
+             (unsigned long)change->was_listed);
+    stub_line_add(&line, numbers);
+    add_detail(run, &line, change->detail);
+    for (at = 0; at < change->capability_count; at++) {
+        stub_line_add(&line, " ");
+        stub_line_add_quoted(&line, change->capabilities[at], strlen(change->capabilities[at]));
+    }
+    record_and_free(run, &line);
+}
+
+static weivel_status host_joined(void *context, const weivel_standard_host_joined *change,
+                                 weivel_standard_service_refusal *refusal) {
+    weivel_status status = WEIVEL_STATUS_OK;
+    (void)context;
+    if (change == NULL || change->size < JOINED_FIRST_SHAPE || !stub_is_usable_refusal(refusal)) {
+        return WEIVEL_STATUS_MALFORMED;
+    }
+    stub_lock();
+    if (current_run == NULL) {
+        status = refuse_without_run(refusal);
+    } else if (!are_capabilities_well_made(change)) {
+        record_text(current_run, "joined malformed");
+        status = WEIVEL_STATUS_MALFORMED;
+    } else {
+        record_joined(current_run, change);
     }
     stub_unlock();
     return status;
@@ -407,6 +463,7 @@ static const weivel_standard_host HOST = {
     .release_plan = host_release_plan,
     .release_next = host_release_next,
     .release_refusal = stub_release_refusal,
+    .joined = host_joined,
 };
 
 const void *stub_host_definition(void) {
