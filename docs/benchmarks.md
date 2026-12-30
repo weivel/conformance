@@ -194,8 +194,8 @@ Release readings of CI's runners set them, and the program reports them without 
 
 Beside `control-call`, a language that binds descriptions carries the `described-call` row, and a language that moves a
 blocking call off its calling thread carries `blocking-call`: the described fixture's walker `wait` through a bound
-object, over the same `wait` called directly. A language that drives the wire engine (`weivel/wire_engine.h`) through a
-binding of its own carries the engine rows of spec 10.11 that its file is given, each a call through the language's
+object, over the same `wait` called through a bare binding off the calling thread. A language that drives the wire
+engine (`weivel/wire_engine.h`) through a binding of its own carries the engine rows of spec 10.11 that its file is given, each a call through the language's
 engine binding and whatever moves records between the engine and the language (TypeScript's pump), over the kit's C
 to C measure of the same call on the same runner (the engine's rows above):
 
@@ -267,9 +267,10 @@ fields separated by one space:
   descriptions, and on every platform of every backend its file names; a language exempt from it, as C is, need not
   carry it, and one that carries it carries it on every platform of every backend. `blocking-call` is a language
   that calls a `@blocking` operation off its calling thread: the described fixture's walker `wait` through the bound
-  object a consumer resolved, each call awaited before the next, over the same `wait` called directly on the calling
-  thread. It is optional, carried by a language whose binding moves a blocking call off its calling thread, and on
-  every platform of every backend once carried. Every engine row is optional too, carried only in a file the table
+  object a consumer resolved, over the same `wait` moved off the calling thread the same way through a bare binding,
+  each call awaited before the next. The way to another thread and back is on both sides, since its time is the
+  machine's and not the language's. It is optional, carried by a language whose binding moves a blocking call off its
+  calling thread, and on every platform of every backend once carried. Every engine row is optional too, carried only in a file the table
   above gives it (`language_budget_of_<language>_is_well_formed` refuses it in any other), and on every platform of
   every backend once carried; each sample of a row of single calls is the median of 10,000 timed round trips after
   1000 to warm up, each call answered before the next, over the C to C median taken the same way in the same job.
@@ -315,10 +316,10 @@ seven samples a platform, in attempts 1 to 6 of Test run 44739578781 and attempt
 described mirror's `reflect`, a sample holding a text and a counted array of three texts in and its reflection out,
 through the bound object a consumer resolved, over the same operation through a bare koffi binding of the fixture's
 structs declared by hand. The commit that sets them lists the samples. Its `blocking-call` bounds are as its Test
-workflow measured them on 2026-11-20 and 2026-11-21, one sample a platform in each of Test runs 44840186687,
-44847576351 and 44852851668: the walker's `wait` through the bound object, which runs it on a worker and settles a
-promise, over the same `wait` through a bare koffi binding called on the calling thread. The commit that sets them
-lists the samples. Its noise bounds are as they stood on
+workflow measured them on 2026-12-30 on branch `fix/benchmark-gates-measuring`, under Node and Bun, with no other test
+file beside them, in Test runs 52767603104 (Windows and macOS) and 52773933539 (Linux and Windows): the walker's `wait`
+through the bound object, which runs it on koffi's worker and settles a promise, over the same `wait` on the same
+worker through a bare koffi binding. The commit that sets them lists the samples. Its noise bounds are as they stood on
 2026-11-13, written once per platform, the same number on each since they were set from all platforms at once, in Test
 runs 43438389364 and 43441441323.
 
