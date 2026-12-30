@@ -1,6 +1,11 @@
 cmake_minimum_required(VERSION 3.15)
 project(weivel_conformance C)
 
+# What users build is a release, and an optimizing compiler finds what a debug build hides.
+if(NOT CMAKE_BUILD_TYPE AND CMAKE_SOURCE_DIR STREQUAL PROJECT_SOURCE_DIR)
+    set(CMAKE_BUILD_TYPE Release)
+endif()
+
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_C_EXTENSIONS OFF)
