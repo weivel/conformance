@@ -5,8 +5,8 @@ set(PROOF_LANGUAGES "c" CACHE STRING "The folders of proof/ whose library is bui
 add_executable(proof_check check.c)
 target_link_libraries(proof_check PRIVATE weivel_standard ${CMAKE_DL_LIBS})
 conformance_strict_warnings(proof_check)
-# A stranger's host is built optimized, which is where one that breaks C's aliasing rules goes wrong.
-target_compile_options(proof_check PRIVATE $<$<NOT:$<C_COMPILER_ID:MSVC>>:-O2>)
+# A stranger's host is built as a release, which is where one that breaks C's aliasing rules goes wrong.
+target_compile_options(proof_check PRIVATE $<$<NOT:$<C_COMPILER_ID:MSVC>>:-O3>)
 
 add_test(NAME proof_header_says_the_text
     COMMAND ${CMAKE_COMMAND} -DDESCRIBE=$<TARGET_FILE:weivel-describe> -DHEADER=${CMAKE_CURRENT_SOURCE_DIR}/c/words.h
