@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "describedBy": "stub_host_contracts",
   "services": [
-    { "id": "weivel.host", "revision": 1, "kind": "definition" },
+    { "id": "weivel.host", "revision": "@WEIVEL_HOST_REVISION@", "kind": "definition" },
     { "id": "weivel.scope", "revision": 1, "kind": "definition" }
   ],
   "madeAtRunTime": [{ "id": "stub-host.echo", "revision": 1 }]

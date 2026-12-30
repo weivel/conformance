@@ -3,6 +3,6 @@
   "version": "1.0.0",
   "describedBy": "stub_host_unscoped_contracts",
   "services": [
-    { "id": "weivel.host", "revision": 1, "kind": "definition" }
+    { "id": "weivel.host", "revision": "@WEIVEL_HOST_REVISION@", "kind": "definition" }
   ]
 }

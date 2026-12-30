@@ -13,7 +13,9 @@ the op so the vectors load, with no adapter to answer it. Every host vector cove
 multi-configuration generator. A suite builds it by configuring `test/stub-host` as a project of its own with
 `-DWEIVEL_STANDARD_SOURCE_DIR` set to its standard sibling and `-DWEIVEL_CORE_SOURCE_DIR` to its core sibling, and
 building that one target; inside the kit's own build it is built beside the kit's other fixtures. Its declaration is
-`test/stub-host/library.json`, and it serves two definitions:
+`declarations/library.json` in that project's build directory, beside each further one below. The build writes them
+from `test/stub-host/`, with the revision of `weivel.host` the standard's header states, which the library's text
+takes from there as well. It serves two definitions:
 
 - `weivel.host`, the definition `weivel_standard_host` answered by `stub_host_definition`;
 - `weivel.scope`, the definition `weivel_standard_scopes` answered by `stub_host_scopes_definition`, which nests the
@@ -324,8 +326,8 @@ ran as a child, or ask the program it runs in process through that interface.
     milliseconds, or `relay still provided` after 10 seconds.
 
   A library of `stubHost`'s `libraries` may be `{ stubHostDeclaration: <file name> }` instead of a binary and a
-  declaration: the suite writes it as the path of the `stub-host` library it runs and the path of that file in the
-  kit's `test/stub-host/`, so the plan loads `stub-host` a second time under another declaration. Vectors name five:
+  declaration: the suite writes it as the path of the `stub-host` library it runs and the path of that file in
+  the `declarations/` its build wrote, so the plan loads `stub-host` a second time under another declaration. Vectors name five:
   `library-declares-log.json`, which declares `weivel.log` as `stub_host_log_definition`, a log that keeps no entry;
   `library-declares-events.json`, which declares that log under `weivel.events`, an id a program withholds;
   `library-declares-a-host-only-service.json`, which declares that log under `stub-host.log` as `hostOnly`; and
