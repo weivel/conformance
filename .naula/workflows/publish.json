@@ -1,0 +1,21 @@
+{
+  "jobs": {
+    "promote": {
+      "on": {
+        "push": [
+          "development"
+        ]
+      },
+      "needs": [
+        "test",
+        "sanitizers",
+        "proof",
+        "neutral"
+      ],
+      "marks": [
+        "neutral"
+      ],
+      "does": "promote"
+    }
+  }
+}
