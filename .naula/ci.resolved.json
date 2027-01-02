@@ -1,0 +1,15 @@
+{
+  "format": 1,
+  "from": "ed220bfad77f2de728b5bec3333ddc7649e2a561f28df0d5b7d3342656b0589c",
+  "jobs": {
+    "neutral": {
+      "run": [
+        ["cmake","-P",{"source":".github/actions/neutral/shared.cmake"},{"setting":"NEUTRAL_NAMES"}]
+      ],
+      "minutes": 15,
+      "tools": {
+        "cmake": "4.4.4"
+      }
+    }
+  }
+}

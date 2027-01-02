@@ -6,7 +6,8 @@
 #include "lockfile.h"
 #include "tree.h"
 
-static const char *const EXEMPT_PATHS[] = {"LICENSE", "repo.json"};
+/** The last two hold the addresses of the workflows a repository shares; the jobs it writes itself are read. */
+static const char *const EXEMPT_PATHS[] = {"LICENSE", "repo.json", ".naula/ci.json", ".naula/ci.resolved.json"};
 
 #define COUNT_OF(array) (sizeof(array) / sizeof((array)[0]))
 

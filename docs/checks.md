@@ -31,13 +31,15 @@ weivel-core-gate --sources <rules-file> <core-root>
   Prose, in every role, is a `.md` or `.txt` file anywhere, and so are a text of
   contracts, `.contracts`, and a file of calls, `.calls`; every role also allows `.gitignore`, `.gitattributes`,
   `LICENSE`, `MODULES` and `repo.json` at the root, and `docs/VERSION`, the version file of the docs standard the
-  repository's `docs/` follows, at that path only.
+  repository's `docs/` follows, `.naula/ci.json`, `.naula/ci.resolved.json` and `.naula/workflows/<name>.json`, which
+  say what runs for the repository, at those paths only.
   A `pattern` holds one `*`, standing for any characters. A pattern that begins with it names files by their ending,
   as an `extension` does, and like one needs a name before that ending: `*.cmake` does not allow a file named
   `.cmake`. A star further in may stand for nothing, so `tsconfig*.json` allows `tsconfig.json`.
   `languages_list_holds_the_pinned_lines` holds the list to its exact lines, so what a role allows or refuses changes
   only together with that test.
-- Names: no file may carry a word from the list, case-folded. `LICENSE`, `repo.json`, the list itself, binary
+- Names: no file may carry a word from the list, case-folded. `LICENSE`, `repo.json`, `.naula/ci.json` and
+  `.naula/ci.resolved.json`, which hold the addresses of shared workflows, the list itself, binary
   files and, at the root only, the directories `.git`, the hosting-service directory beside it, `build`, `build-*`,
   `siblings` and `node_modules` are not read. Purity and the core's source scan skip the same root directories, and
   nothing deeper is skipped by name. A file is binary when a NUL byte occurs in its first 8 KB, and each skipped file is printed.
