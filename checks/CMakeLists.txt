@@ -26,6 +26,7 @@ set(checks_test_scenarios
     purity_accepts_a_clean_c_repo
     purity_accepts_a_clean_java_repo
     purity_accepts_a_clean_typescript_repo_and_rejects_a_stray_script
+    purity_accepts_the_job_files_of_a_repository_and_nothing_beside_them
     purity_skips_build_output
     purity_skips_by_name_only_at_the_root
     purity_allows_the_docs_version_file_only_in_docs

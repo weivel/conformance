@@ -8,7 +8,9 @@
 static const char *const COMMON_EXTENSIONS[] = {".md", ".txt", ".contracts", ".calls"};
 static const char *const COMMON_NAMES[] = {".gitignore", ".gitattributes", "LICENSE", "MODULES", "repo.json"};
 /** The docs standard's version file, which a repository docs tree holds at exactly this path. */
-static const char *const COMMON_PATHS[] = {"docs/VERSION"};
+static const char *const COMMON_PATHS[] = {"docs/VERSION", ".naula/ci.json", ".naula/ci.resolved.json"};
+/** Each file right in it that ends in `.json` holds jobs of the repository. */
+static const char WORKFLOWS_FOLDER[] = ".naula/workflows/";
 static const char *const NATIVE_LANGUAGE = "c";
 static const char *const NATIVE_DATA_EXTENSION = ".json";
 /**
@@ -96,6 +98,12 @@ static int in_list_by_prefix(const text_list *list, const char *path) {
     return 0;
 }
 
+static int is_workflow(const char *path) {
+    size_t length = strlen(WORKFLOWS_FOLDER);
+    return strncmp(path, WORKFLOWS_FOLDER, length) == 0 && strchr(path + length, '/') == NULL &&
+           has_suffix(path + length, ".json");
+}
+
 static int is_common(const char *path) {
     const char *name = base_name(path);
     size_t at;
@@ -114,7 +122,7 @@ static int is_common(const char *path) {
             return 1;
         }
     }
-    return 0;
+    return is_workflow(path);
 }
 
 static int is_text(const char *root, const char *path) {
